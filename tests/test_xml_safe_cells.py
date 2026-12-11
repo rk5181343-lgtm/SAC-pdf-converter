@@ -1,8 +1,10 @@
-"""A PDF can carry control characters, and Excel refuses them.
+"""A PDF can carry characters that XML cannot store, and Excel refuses them.
 
 One of them stopped the whole workbook with "All strings must be XML
 compatible", so four statements produced no files at all. The guard in
-``app.converter.xml_safe`` cleans every cell and every sheet name.
+``app.converter.xml_safe`` cleans every cell, every sheet name and the workbook
+just before it is saved. ``U+FFFE`` is the one that broke a real Yes Bank
+statement: XML forbids it, openpyxl does not check it, lxml rejects it.
 """
 from __future__ import annotations
 
@@ -16,8 +18,9 @@ from app.converter.extract import ExtractResult
 from app.converter.layout import GridCell, SheetLayout
 from app.converter.workbook import build, build_combined
 
-CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-DIRTY = "SBIN\x00CC STMT\x07 - NOV'\x1f26"
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
+DIRTY = "SBIN\x00CC STMT\x07 - NOV'\x1f26\ufffe"
+NONCHARACTER = "Yes Bank\ufffeCC Stmt"
 
 
 def _result() -> ExtractResult:
@@ -66,6 +69,36 @@ def test_a_single_workbook_keeps_its_text_and_drops_control_characters():
         assert values
         assert not any(CONTROL.search(value) for value in values)
     assert any("SBIN" in value and "NOV" in value for value in _texts(data, "Clean Data"))
+
+
+def test_the_noncharacter_that_broke_a_real_statement_is_removed():
+    result = _result()
+    result.records[0]["Description"] = NONCHARACTER
+
+    data = build(result, [_layout()], [], {})
+
+    values = _texts(data, "Clean Data")
+    assert any("Yes Bank" in value and "CC Stmt" in value for value in values)
+    assert not any(CONTROL.search(value) for value in values)
+
+
+def test_a_value_that_skips_the_cell_check_is_cleaned_at_save():
+    """A string can also reach a cell through the private value, which no
+    setter checks. The save must still drop the character."""
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Dirty"
+    sheet.append(["kept"])
+    sheet["A1"]._value = "bad\ufffevalue"
+
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    values = _texts(buffer.getvalue(), "Dirty")
+    assert values == ["bad value"]
+    assert not any(CONTROL.search(value) for value in values)
 
 
 def test_a_combined_workbook_does_the_same():
