@@ -1,8 +1,8 @@
 """A PDF can carry control characters, and Excel refuses them.
 
 One of them stopped the whole workbook with "All strings must be XML
-compatible", so four statements produced no files at all. Every cell, comment,
-sheet name and workbook title now drops those characters instead.
+compatible", so four statements produced no files at all. The guard in
+``app.converter.xml_safe`` cleans every cell and every sheet name.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import re
 
 from openpyxl import load_workbook
 
+import app.converter  # noqa: F401  — installs the guard
 from app.converter.extract import ExtractResult
 from app.converter.layout import GridCell, SheetLayout
 from app.converter.workbook import build, build_combined
@@ -78,6 +79,7 @@ def test_a_combined_workbook_does_the_same():
     data = build_combined([analysis], {})
 
     workbook = load_workbook(io.BytesIO(data))
+    assert workbook.sheetnames
     assert not any(CONTROL.search(name) for name in workbook.sheetnames)
     for sheet in workbook.sheetnames:
         assert not any(CONTROL.search(value) for value in _texts(data, sheet))
