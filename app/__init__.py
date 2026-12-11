@@ -97,3 +97,11 @@ class Settings:
 
 
 settings = Settings()
+
+
+# Tool options that live in their own small module. ``app.tools`` imports
+# nothing, so this cannot run in a circle, and every entry point loads the
+# registry before the first request.
+from app.tools import brs_option as _brs_option  # noqa: E402
+
+_brs_option.install()

@@ -14,11 +14,6 @@ from __future__ import annotations
 from openpyxl import Workbook
 
 from app.converter import workbook as workbook_builder
-from app.tools import brs_option
-
-# The tick box that turns this copy on. Registered here because the converter
-# package is imported by every entry point before the first request.
-brs_option.install()
 
 BRS_SHEET = "Statement"
 
