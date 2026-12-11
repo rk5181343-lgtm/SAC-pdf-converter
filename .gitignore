@@ -23,3 +23,8 @@ data/
 .DS_Store
 Thumbs.db
 node_modules/
+
+# local test artefacts
+sample_statement.pdf
+big.pdf
+huge.pdf
