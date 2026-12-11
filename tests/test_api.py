@@ -75,6 +75,43 @@ def test_excel_job_end_to_end(client, statement_pdf):
     assert download.data[:2] == b"PK"  # xlsx is a zip
 
 
+def test_locked_pdf_prompts_for_password_then_runs(client, statement_pdf):
+    from app.tools import pdf_ops
+
+    locked = pdf_ops.protect_pdf(
+        [{"filename": "locked.pdf", "data": statement_pdf, "mimetype": "application/pdf"}],
+        {"password": "firm-secret"},
+    )[0]
+    batch = _upload(client, locked["data"], "locked.pdf").get_json()["batch"]
+    doc_id = batch["documents"][0]["id"]
+
+    started = client.post(f"/api/batches/{batch['id']}/run", json={"tool": "merge-pdf", "options": {}})
+    failed = _run_until_done(client, started.get_json()["job"]["id"])
+    assert failed["status"] == "failed"
+    assert failed["password_required"] is True
+    assert "locked.pdf" in failed["password_message"]
+
+    pages = client.get(f"/api/documents/{doc_id}/pages")
+    assert pages.status_code == 401
+    assert pages.get_json()["code"] == "password_required"
+
+    retry = client.post(
+        f"/api/batches/{batch['id']}/run",
+        json={"tool": "merge-pdf", "options": {"unlock_password": "firm-secret"}},
+    )
+    done = _run_until_done(client, retry.get_json()["job"]["id"])
+    assert done["status"] == "done", done
+
+    opened = client.get(f"/api/documents/{doc_id}/pages?password=firm-secret")
+    assert opened.status_code == 200
+    assert opened.get_json()["pages"] == 1
+
+
+def test_unlock_tool_is_gone_from_the_list(client):
+    ids = {tool["id"] for tool in client.get("/api/tools").get_json()["tools"]}
+    assert "unlock-pdf" not in ids
+
+
 def test_merge_tool_one_shot(client, statement_pdf):
     response = client.post(
         "/api/tools/merge-pdf/run",
