@@ -17,9 +17,14 @@ def normalise_options(options: dict | None) -> dict:
     sheets = dict(DEFAULT_SHEETS)
     sheets.update({key: value for key, value in (options.get("sheets") or {}).items() if key in DEFAULT_SHEETS})
     ocr = str(options.get("ocr") or "auto").strip().lower()
+    # A BRS copy is the layout sheet and nothing else, so it always needs one.
+    brs = bool(options.get("brs"))
+    if brs:
+        sheets["layout"] = True
     return {
         "sheets": {key: bool(value) for key, value in sheets.items()},
         "ocr": ocr if ocr in OCR_MODES else "auto",
+        "brs": brs,
         "combine": bool(options.get("combine", True)),
         "images": bool(options.get("images", True)),
         "fills": bool(options.get("fills", True)),
@@ -120,7 +125,9 @@ def convert_batch(files: list[dict], options: dict | None = None) -> dict:
             }
         )
 
-    if len(analyses) > 1 and options["combine"]:
+    # A BRS copy is one statement per workbook; a combined workbook would put
+    # the pages of several files on sheets of their own and add no value.
+    if len(analyses) > 1 and options["combine"] and not options["brs"]:
         combined = workbook_builder.build_combined(analyses, options)
         outputs.append(
             {
