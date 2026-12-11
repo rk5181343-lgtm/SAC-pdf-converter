@@ -69,6 +69,28 @@ def test_unlock_rejects_wrong_password(statement_pdf):
         pdf_ops.unlock_pdf(_files(protected[0]["data"]), {"password": "wrong"})
 
 
+def test_locked_pdf_asks_for_the_password(statement_pdf):
+    protected = pdf_ops.protect_pdf(_files(statement_pdf), {"password": "firm-secret"})
+    with pytest.raises(pdf_ops.PdfPasswordRequired) as raised:
+        pdf_ops.unlock_bytes(protected[0]["data"], "", "locked.pdf")
+    assert raised.value.code == "password_required"
+    assert "locked.pdf" in str(raised.value)
+
+    opened = pdf_ops.unlock_bytes(protected[0]["data"], "firm-secret", "locked.pdf")
+    assert not PdfReader(io.BytesIO(opened)).is_encrypted
+
+
+def test_wrong_password_says_so(statement_pdf):
+    protected = pdf_ops.protect_pdf(_files(statement_pdf), {"password": "firm-secret"})
+    with pytest.raises(pdf_ops.PdfPasswordRequired) as raised:
+        pdf_ops.unlock_bytes(protected[0]["data"], "wrong", "locked.pdf")
+    assert raised.value.wrong is True
+
+
+def test_plain_pdf_needs_no_password(statement_pdf):
+    assert pdf_ops.unlock_bytes(statement_pdf) == statement_pdf
+
+
 def test_pdf_to_images_and_back(statement_pdf):
     images = pdf_ops.pdf_to_images(_files(statement_pdf), {"dpi": "96", "format": "png"})
     assert images[0]["filename"].endswith(".png")
