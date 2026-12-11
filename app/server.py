@@ -450,6 +450,7 @@ def _parse_options() -> dict | None:
 def _excel_options(options: dict) -> dict:
     """Flatten the UI's Excel switches into the pipeline's option shape."""
     return {
+        "brs": bool(options.get("brs", False)),
         "combine": bool(options.get("combine", True)),
         "ocr": options.get("ocr", "auto"),
         "images": bool(options.get("images", True)),
