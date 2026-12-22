@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from app import settings
 from app.converter import workbook as workbook_builder
+from app.converter.column_roles import classify_columns
 from app.converter.extract import extract
 from app.converter.layout import build_layout
 from app.converter.pdf_source import PdfError, PdfSource
@@ -50,6 +51,9 @@ def analyse(filename: str, data: bytes, options: dict | None = None) -> dict:
             )
 
         result = extract(source, filename)
+        # Re-read the roles with the heading fixes ("Narration" as Description,
+        # no guessed Amount when Debit and Credit exist).
+        result.roles = classify_columns(result.columns)
         checks = validate(result)
         # The letterhead names the bank even when the upload does not: keep the
         # first lines of page one for the combined workbook's sheet names.
