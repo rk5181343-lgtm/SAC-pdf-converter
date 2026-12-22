@@ -1,2 +1,57 @@
-IiIiTWFwIGNvbHVtbiBoZWFkaW5ncyB0byB0aGVpciByb2xlcyAoZGF0ZSwgZGVzY3JpcHRpb24sIGRlYml0LCAuLi4pLgoKVHdvIGNhc2VzIGZyb20gcmVhbCBzdGF0ZW1lbnRzIGFyZSBoYW5kbGVkIGhlcmUgb24gdG9wIG9mIHRoZSByYXcgaGVhZGluZwp3b3JkczoKCiogIk5hcnJhdGlvbiIgaXMgdGhlIGRlc2NyaXB0aW9uIGNvbHVtbiwgdGhlIHdheSBTQkkgYW5kIG90aGVycyBwcmludCBpdC4KKiBBbiB1bmNsYWltZWQgY29sdW1uIGxlZnQgb2YgQmFsYW5jZSBpcyBvbmx5IHRha2VuIGFzIEFtb3VudCB3aGVuIHRoZSBzdGF0ZW1lbnQKICBoYXMgbm8gRGViaXQgYW5kIENyZWRpdCBjb2x1bW5zLiBXaXRoIERlYml0IGFuZCBDcmVkaXQgcHJlc2VudCwgdGhhdCBjb2x1bW4gaXMKICBhIHJlZmVyZW5jZSBvciBhIGRhdGUsIG5vdCBhbiBhbW91bnQuCiIiIgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgpmcm9tIGFwcC5jb252ZXJ0ZXIuZXh0cmFjdCBpbXBvcnQgRElSRUNUSU9OX0hFQURFUiwgUk9MRV9LRVlXT1JEUywgX2hlYWRlcl9tYXRjaGVzLCBjbGVhbl90ZXh0CgoKZGVmIF9rZXl3b3Jkcyhyb2xlOiBzdHIpIC0+IHR1cGxlW3N0ciwgLi4uXToKICAgIHdvcmRzID0gUk9MRV9LRVlXT1JEU1tyb2xlXQogICAgaWYgcm9sZSA9PSAiZGVzY3JpcHRpb24iIGFuZCAibmFycmF0aW9uIiBub3QgaW4gd29yZHM6CiAgICAgICAgd29yZHMgPSAoKndvcmRzLCAibmFycmF0aW9uIikKICAgIHJldHVybiB3b3JkcwoKCmRlZiBjbGFzc2lmeV9jb2x1bW5zKGNvbHVtbnM6IGxpc3Rbc3RyXSkgLT4gZGljdFtzdHIsIGludCB8IE5vbmVdOgogICAgcm9sZXM6IGRpY3Rbc3RyLCBpbnQgfCBOb25lXSA9IHtyb2xlOiBOb25lIGZvciByb2xlIGluIFJPTEVfS0VZV09SRFN9CiAgICB0YWtlbjogc2V0W2ludF0gPSBzZXQoKQogICAgbm9ybWFsaXNlZCA9IFtjbGVhbl90ZXh0KGNvbHVtbikubG93ZXIoKSBmb3IgY29sdW1uIGluIGNvbHVtbnNdCgogICAgZm9yIGluZGV4LCBuYW1lIGluIGVudW1lcmF0ZShub3JtYWxpc2VkKToKICAgICAgICBpZiBuYW1lIGFuZCBESVJFQ1RJT05fSEVBREVSLnNlYXJjaChuYW1lKToKICAgICAgICAgICAgcm9sZXNbImRpcmVjdGlvbiJdID0gaW5kZXgKICAgICAgICAgICAgdGFrZW4uYWRkKGluZGV4KQogICAgICAgICAgICBicmVhawoKICAgIGZvciByb2xlIGluICgiZGF0ZSIsICJiYWxhbmNlIiwgImRlYml0IiwgImNyZWRpdCIsICJkZXNjcmlwdGlvbiIsICJhbW91bnQiKToKICAgICAgICBmb3IgaW5kZXgsIG5hbWUgaW4gZW51bWVyYXRlKG5vcm1hbGlzZWQpOgogICAgICAgICAgICBpZiBpbmRleCBpbiB0YWtlbiBvciBub3QgbmFtZToKICAgICAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgICAgIGlmIHJvbGUgPT0gImFtb3VudCIgYW5kIGFueSgKICAg
-ICAgICAgICAgICAgIHRva2VuIGluIG5hbWUgZm9yIHRva2VuIGluICgiYmFsYW5jZSIsICJkZWJpdCIsICJjcmVkaXQiLCAiZGF0ZSIpCiAgICAgICAgICAgICk6CiAgICAgICAgICAgICAgICBjb250aW51ZQogICAgICAgICAgICBpZiBhbnkoX2hlYWRlcl9tYXRjaGVzKG5hbWUsIGtleXdvcmQpIGZvciBrZXl3b3JkIGluIF9rZXl3b3Jkcyhyb2xlKSk6CiAgICAgICAgICAgICAgICByb2xlc1tyb2xlXSA9IGluZGV4CiAgICAgICAgICAgICAgICB0YWtlbi5hZGQoaW5kZXgpCiAgICAgICAgICAgICAgICBicmVhawoKICAgIGlmICgKICAgICAgICByb2xlc1siYW1vdW50Il0gaXMgTm9uZQogICAgICAgIGFuZCByb2xlc1siYmFsYW5jZSJdIGlzIG5vdCBOb25lCiAgICAgICAgYW5kIHJvbGVzWyJkZWJpdCJdIGlzIE5vbmUKICAgICAgICBhbmQgcm9sZXNbImNyZWRpdCJdIGlzIE5vbmUKICAgICk6CiAgICAgICAgZm9yIGluZGV4IGluIHJhbmdlKGludChyb2xlc1siYmFsYW5jZSJdKSAtIDEsIC0xLCAtMSk6CiAgICAgICAgICAgIGlmIGluZGV4IG5vdCBpbiB0YWtlbjoKICAgICAgICAgICAgICAgIHJvbGVzWyJhbW91bnQiXSA9IGluZGV4CiAgICAgICAgICAgICAgICBicmVhawogICAgcmV0dXJuIHJvbGVzCg==
+"""Map column headings to their roles (date, description, debit, ...).
+
+Two cases from real statements are handled here on top of the raw heading
+words:
+
+* "Narration" is the description column, the way SBI and others print it.
+* An unclaimed column left of Balance is only taken as Amount when the statement
+  has no Debit and Credit columns. With Debit and Credit present, that column is
+  a reference or a date, not an amount.
+"""
+from __future__ import annotations
+
+from app.converter.extract import DIRECTION_HEADER, ROLE_KEYWORDS, _header_matches, clean_text
+
+
+def _keywords(role: str) -> tuple[str, ...]:
+    words = ROLE_KEYWORDS[role]
+    if role == "description" and "narration" not in words:
+        words = (*words, "narration")
+    return words
+
+
+def classify_columns(columns: list[str]) -> dict[str, int | None]:
+    roles: dict[str, int | None] = {role: None for role in ROLE_KEYWORDS}
+    taken: set[int] = set()
+    normalised = [clean_text(column).lower() for column in columns]
+
+    for index, name in enumerate(normalised):
+        if name and DIRECTION_HEADER.search(name):
+            roles["direction"] = index
+            taken.add(index)
+            break
+
+    for role in ("date", "balance", "debit", "credit", "description", "amount"):
+        for index, name in enumerate(normalised):
+            if index in taken or not name:
+                continue
+            if role == "amount" and any(
+                token in name for token in ("balance", "debit", "credit", "date")
+            ):
+                continue
+            if any(_header_matches(name, keyword) for keyword in _keywords(role)):
+                roles[role] = index
+                taken.add(index)
+                break
+
+    if (
+        roles["amount"] is None
+        and roles["balance"] is not None
+        and roles["debit"] is None
+        and roles["credit"] is None
+    ):
+        for index in range(int(roles["balance"]) - 1, -1, -1):
+            if index not in taken:
+                roles["amount"] = index
+                break
+    return roles
