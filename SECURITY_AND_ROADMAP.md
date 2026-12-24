@@ -1,30 +1,24 @@
-# Security and roadmap
-
-## What this app is
-
-A single-tenant workspace for one firm. It has no accounts because the intended
-deployment is either on the firm's own network or behind a host-level access gate.
-Everything below follows from that choice.
+# SAC deployment security
 
 ## Access model
 
-| Concern | Current behaviour |
-| --- | --- |
-| Sign-in | None. Opening the URL lands in the tools. |
-| Library | Shared: every batch and every file is visible to everyone who can reach the app. |
-| Per-user data | None stored. There is nobody to attribute a file to. |
-| File URLs | Served only by `/api/documents/<id>/download`; there is no static file directory and no public object storage URL. |
-| Admin actions | `POST /api/library/clear` is open unless `ADMIN_TOKEN` is set, in which case it requires the `X-Admin-Token` header. |
+Sign-in is optional. Without SAC_USERS the original library is open to anyone
+who can reach the application. Require HTTPS, a protected deployment and a
+rate-limited gateway. See README.md for hashed credentials, client assignments,
+role permissions and session configuration. Protect server logs containing
+actor names and object IDs. Configure application logging at INFO level for
+authenticated request logs. These logs are not a tamper-proof audit ledger.
 
-**The URL is the access control.** If the app is on the public internet, put a
-gate in front of it (Vercel Deployment Protection, an SSO proxy, a VPN, or basic
-auth at the edge). Do not rely on the library being private.
+Legacy records stay in the original library. Named libraries use batch_clients
+assignments and server-side checks on document, job and batch routes. All staff
+within one library can read its entire contents. Database maintenance and
+workers span clients. Do not expose the database or storage paths to browsers.
 
 ## Input handling
 
 - Uploads are limited by `MAX_UPLOAD_MB` (Flask `MAX_CONTENT_LENGTH`), and by
-  extension/mimetype for each tool. PDFs are additionally sniffed by their `%PDF`
-  header when the extension is unclear.
+  extension, PDF signature and Pillow image verification. A valid header alone
+  does not guarantee a valid or safe PDF.
 - Page counts are limited by `MAX_PAGES`; files per run by `MAX_FILES_PER_RUN`.
 - Every file is parsed as bytes: nothing is written to disk under a user-supplied
   name. `library.safe_filename` strips directories and control characters, and
@@ -33,8 +27,8 @@ auth at the edge). Do not rely on the library being private.
   document cannot smuggle a formula into a spreadsheet (CSV/Excel injection).
 - HTML is never rendered from user input: the UI sets `textContent`, not
   `innerHTML`, for filenames and job messages.
-- Passwords typed into Protect PDF are used for that run only; they are not
-  logged and not stored with the batch.
+- Passwords may exist in pending job payloads. New terminal jobs discard
+  password fields. Restrict database access and protect snapshots and backups.
 
 ## Data at rest
 
@@ -43,7 +37,7 @@ auth at the edge). Do not rely on the library being private.
 - `STORAGE_MODE=db` keeps bytes in the database; encrypt the database volume and
   restrict access to it.
 - Deleting a batch removes its documents and its job records. There is no
-  soft-delete and no retention schedule yet.
+  soft-delete. Schedule expire-batches only after reviewing the retention policy.
 
 ## Optional network calls
 
@@ -59,25 +53,14 @@ anywhere. Leave the key unset to disable the panel entirely.
   limits. Split them first.
 - The poll-driven job model advances one step per request; a single huge file is
   one step, so very large conversions are still bounded by the function timeout.
-- Concurrency is single-worker per job (an in-process lock); two requests cannot
-  advance the same job at once, but two users can run different jobs in parallel.
+- Poll mode locks are process-local. Prefer dedicated workers for shared
+  production deployments. Do not run recovery while a job is still active.
 - No virus scanning. If untrusted parties can reach the URL, add ClamAV or an
   upload scanner in front of `POST /api/uploads`.
 
-## Roadmap
+## Remaining work
 
-1. **Retention and quota controls** — per-workspace size cap, age-based cleanup,
-   and a visible “storage used” figure with an admin action to prune it.
-2. **Audit trail** — who uploaded and downloaded what, once an identity exists.
-3. **Auth option** — optional sign-in (OIDC/SAML) with the library becoming
-   per-user while keeping the no-sign-in mode for private networks.
-4. **Conversion depth** — multi-page statements with continuation tables,
-   credit/debit sign normalisation that is reported rather than applied, and
-   per-document header profiles.
-5. **Background workers** — move poll-driven jobs to a real queue (Celery/RQ or a
-   hosted queue) for large batches on serverless.
-6. **Office → PDF** — LibreOffice in a container image, deliberately out of scope
-   for the Python-only runtime.
-7. **Test coverage** — golden-file fixtures for each document type plus a
-   regression suite that compares extracted records, not just that a workbook
-   was produced.
+- Configure storage quotas, off-site encrypted backups and deletion schedules.
+- Test recovery, role revocation and worker failures in the target infrastructure.
+- Benchmark OCR and statement extraction with anonymized, independently checked
+  transactions before allowing unattended processing.

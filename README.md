@@ -181,3 +181,14 @@ does not stop conversion. After a crash, stop the old worker before running
 for duplicates if interrupted while writing a file. Recovery resumes from
 the last saved step. Passwords can be present in pending job payloads until
 a terminal state, so restrict and encrypt database access.
+
+## Review decisions
+
+In Review balances, select a movement, enter optional replacement amounts
+and a mandatory reason, then save the decision. Export the reviewed copy
+before closing the dialog. The copy includes original fields, reviewer notes
+and recomputed differences. It does not replace the stored workbook, feed
+corrections into reconciliation, or persist edits after closing. If pages
+were selected or the PDF was locked, check the original PDF separately.
+The summary and transaction hints are suggestions. Confirm the printed
+account, dates and transaction references against the source before use.

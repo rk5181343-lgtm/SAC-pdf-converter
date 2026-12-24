@@ -4,7 +4,9 @@ from __future__ import annotations
 from app import settings
 from app.converter import workbook as workbook_builder
 from app.converter.column_roles import classify_columns
-from app.converter.extract import extract
+from app.converter.extract import extract, date_order_for
+from app.converter.letterhead import statement_header
+from app.converter.statement import inspect_statement
 from app.converter.layout import build_layout
 from app.converter.pdf_source import PdfError, PdfSource
 from app.converter.validation import Check, WARNING, summarise, validate
@@ -54,6 +56,11 @@ def analyse(filename: str, data: bytes, options: dict | None = None) -> dict:
         # Re-read the roles with the heading fixes ("Narration" as Description,
         # no guessed Amount when Debit and Credit exist).
         result.roles = classify_columns(result.columns)
+        date_index = result.roles.get("date")
+        if date_index is not None:
+            result.date_order = date_order_for([row.get(result.columns[date_index], "") for row in result.records])
+        if result.doc_type == "bank_statement":
+            result.statement_header = statement_header(source.pages()[0].lines[:20])
         checks = validate(result)
         seen = {}
         for number, page in enumerate(source.pages(), 1):
@@ -141,7 +148,8 @@ def convert_batch(files: list[dict], options: dict | None = None) -> dict:
                 "mimetype": workbook_builder.XLSX_MIME,
                 "meta": {**describe(analysis), "kind": "brs" if options["brs"] else "workbook",
                          "source_id": analysis.get("source_id"),
-                         "review": options["sheets"]["review"] and not options["brs"]},
+                         "review": options["sheets"]["review"] and not options["brs"]
+                                   and bool(inspect_statement(analysis["extract"]))},
             }
         )
 

@@ -531,3 +531,6 @@ button { font-family: inherit; }
 }
 .dark .audit-list button:not(.audit-alert), .dark a { color:var(--ink); }
 .dark input, .dark select, .dark textarea { background:var(--surface); color:var(--ink); }
+.audit-detail .audit-bar { margin-block:14px; gap:8px; }
+.audit-detail input { padding:9px; border:1px solid var(--line-strong); border-radius:7px; max-width:100%; }
+.audit-list button[data-reviewed=true]::before { content:"Reviewed · "; font-weight:bold; }

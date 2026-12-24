@@ -58,3 +58,21 @@ def test_month_first_detection():
     from app.converter.extract import parse_date
     assert parse_date("01/31/2026", "mdy").isoformat() == "2026-01-31"
     assert parse_date("31/01/2026", "mdy").isoformat() == "2026-01-31"
+
+
+def test_letterhead_keeps_leading_zeros():
+    from app.converter.letterhead import statement_header
+    header = statement_header(["HDFC Bank", "A/C No: 0012345678", "IFSC: HDFC0001234"])
+    assert header == {"Bank candidate":"HDFC","Account as printed":"0012345678","IFSC":"HDFC0001234"}
+
+
+@pytest.mark.parametrize("name", ["Credit Card", "Credit", "Deposited", "Cr.", "Deposit Amt"])
+def test_credit_headers(name):
+    from app.converter.column_roles import classify_columns
+    assert classify_columns(["Date", "Description", "Debit", name, "Balance"])["credit"] == 3
+
+
+def test_source_precision_preserved():
+    from app.converter.workbook_rows import _typed
+    for value in ("1234567890123456.75", "1.2345"):
+        assert _typed(value, False, True, "dmy") == (value, None)

@@ -1303,7 +1303,8 @@ async function finishJob(job) {
     setStatus("That PDF is locked — enter its password.", "error");
     askPassword(job.password_message || "This PDF is password protected.", () => startRun());
   } else {
-    setStatus(job.status === "done" ? "Done." : "Finished with problems.", job.status === "done" ? "ok" : "error");
+    const success = job.status === "done" && !job.errors?.length;
+    setStatus(success ? "Done." : "Finished with problems. Check the file errors below.", success ? "ok" : "error");
   }
   refreshLibrary();
 }

@@ -52,6 +52,22 @@ async function reviewStatement(doc) {
         run.disabled = false;
       }
     };
+    const decisions = {};
+    const saveCopy = el("button", {class: "secondary", text: "Export reviewed copy", disabled: true});
+    const notice = el("p", {text: "Changes stay in this dialog until exported. Reconciliation uses the original workbook.", "aria-live": "polite"});
+    toolbar.insertBefore(saveCopy, close);
+    dialog.insertBefore(notice, message);
+    saveCopy.onclick = async () => {
+      try {
+        const res = await fetch(doc.download_url.replace("/download", "/decisions"), {
+          method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(decisions)});
+        if (!res.ok) throw new Error((await res.json()).error || "Export failed");
+        const href = URL.createObjectURL(await res.blob());
+        el("a", {href, download: "Reviewed movements.xlsx"}).click();
+        setTimeout(() => URL.revokeObjectURL(href), 30000);
+        notice.textContent = "Review copy downloaded. Original workbook unchanged.";
+      } catch (error) { notice.textContent = error.message; }
+    };
     function select(row, button) {
       list.querySelector("[aria-current]")?.removeAttribute("aria-current");
       button.setAttribute("aria-current", "true");
@@ -61,6 +77,26 @@ async function reviewStatement(doc) {
         if (i < 2 || i === 7) return;
         detail.append(el("p", {}, [el("strong", {text: label + "  "}), String(row[i] ?? "—")]));
       });
+      const edit = decisions[row[0]] || {};
+      const field = (label, key) => el("input", {placeholder: label, "aria-label": label,
+        value: edit[key] || "", maxlength: key === "note" ? 500 : 17});
+      const movement = field("Signed movement", "movement");
+      movement.disabled = ["opening", "closing"].includes(row[7]);
+      const balance = field("Balance", "balance");
+      const reason = field("Review note (required)", "note");
+      reason.required = true;
+      const editor = el("form", {class: "audit-bar"}, [
+        el("span", {text: "Leave amounts blank to keep the original values."}), movement, balance,
+        reason, el("button", {class: "secondary", text: "Save decision"})]);
+      editor.onsubmit = event => {
+        event.preventDefault();
+        decisions[row[0]] = {movement: movement.value.trim(), balance: balance.value.trim(), note: reason.value.trim()};
+        saveCopy.disabled = false;
+        notice.textContent = Object.keys(decisions).length + " decisions saved in this dialog. Export before closing.";
+        button.setAttribute("data-reviewed", "true");
+      };
+      if (decisions[row[0]]) button.setAttribute("data-reviewed", "true");
+      detail.append(editor);
       if (doc.meta.source_id && row[1]) {
         const page = el("img", {alt: "PDF page " + row[1],
           src: "/api/documents/" + doc.meta.source_id + "/thumb/" + row[1]});

@@ -187,7 +187,13 @@ def _run_step(job: dict) -> None:
     _update(job["id"], status="running", message=_step_message(tool_id, step, library.get_batch(job["batch_id"])), progress=_progress(cursor, len(steps)))
 
     try:
-        outputs = _process(tool_id, step, options)
+        issues = []
+        outputs = _process(tool_id, step, options, issues)
+        for issue in issues:
+            payload.setdefault("errors", []).append({
+                "step": cursor + 1,
+                "message": f"{issue['filename']}: {issue['message']}"[:500],
+            })
     except Exception as exc:
         entry = {"step": cursor + 1, "message": _short_error(exc)}
         code = getattr(exc, "code", "")
@@ -221,7 +227,8 @@ def _run_step(job: dict) -> None:
     )
 
 
-def _process(tool_id: str, document_ids: list[str], options: dict) -> list[dict]:
+def _process(tool_id: str, document_ids: list[str], options: dict,
+             issues: list[dict] | None = None) -> list[dict]:
     options = dict(options or {})
     # Per-file page selection: the UI lets each file pick its own pages, and the
     # chosen pages are trimmed off here so every tool inherits the behaviour
@@ -267,6 +274,8 @@ def _process(tool_id: str, document_ids: list[str], options: dict) -> list[dict]
         from app.converter.pipeline import convert_batch
 
         result = convert_batch(files, options)
+        if issues is not None:
+            issues.extend(result["errors"])
         return result["outputs"]
 
     return run_tool(tool_id, files, options)
@@ -336,7 +345,7 @@ def _finish(job: dict) -> None:
     outputs = payload.get("outputs") or []
     if outputs:
         status = "done"
-        message = f"Done — {len(outputs)} file(s) ready" + (f", {len(errors)} step(s) failed" if errors else "")
+        message = f"Done — {len(outputs)} file(s) ready" + (f", {len(errors)} conversion issue(s)" if errors else "")
     else:
         status = "failed"
         message = "Nothing was produced"

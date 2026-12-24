@@ -51,4 +51,7 @@ def analysis_sheets(wb, result, rows):
     summary.append(["Last printed balance", rows[-1].balance])
     summary.append(["Last less expected", '=IF(OR(ISBLANK(B9),ISTEXT(B8)),"Check source",B9-B8)'])
     summary.append(["Keyword hints", "Verify manually"])
+    for label, value in result.statement_header.items():
+        summary.append([label, value])
+        summary.cell(summary.max_row, 2).data_type = "s"
     return summary, flags, parties

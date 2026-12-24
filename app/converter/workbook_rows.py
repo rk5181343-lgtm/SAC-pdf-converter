@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import re
 
-from app.converter.extract import ExtractResult, clean_text, parse_date, parse_number
+from app.converter.extract import ExtractResult, clean_text, parse_date, parse_money
 
 OPENING_PATTERN = re.compile(r"opening balance|balance b/?f\b|brought forward", re.IGNORECASE)
 CLOSING_PATTERN = re.compile(r"closing balance|balance c/?f\b|carried forward", re.IGNORECASE)
@@ -77,8 +77,8 @@ def _typed(raw: str, is_date: bool, is_number: bool, date_order: str):
             return datetime(parsed.year, parsed.month, parsed.day), "yyyy-mm-dd"
         return text, None
     if is_number:
-        number = parse_number(text)
-        if number is not None:
-            return (int(number) if float(number).is_integer() else round(number, 2)), "#,##0.00;[Red]-#,##0.00"
+        number = parse_money(text)
+        if number is not None and len(number.as_tuple().digits) <= 15 and number.as_tuple().exponent >= -2:
+            return number, "#,##0.00;[Red]-#,##0.00"
         return text, None
     return text, None

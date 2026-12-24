@@ -162,7 +162,7 @@ def parse_money(value: object) -> Decimal | None:
     if text[:1] in CURRENCY_CHARS:
         text = text[1:].strip()
     # Never discard letters inside a number, including OCR substitutions.
-    if not re.fullmatch(r"\d+(?:[ .,]\d+)*", text):
+    if len(text) > 32 or not re.fullmatch(r"\d+(?:[ .,]\d+)*", text):
         return None
     if " " in text:
         if not re.fullmatch(r"\d{1,3}(?: \d{3})+(?:[.,]\d+)?", text):
@@ -197,6 +197,9 @@ def parse_money(value: object) -> Decimal | None:
     try:
         number = Decimal(text)
     except ValueError:
+        return None
+    if len(number.as_tuple().digits) > 15 or number.as_tuple().exponent < -2:
+        # Preserve as literal text instead of silently rounding Excel currency.
         return None
     return -number if negative else number
 
@@ -301,6 +304,7 @@ class ExtractResult:
     date_order: str = "dmy"
     record_pages: list[int] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    statement_header: dict[str, str] = field(default_factory=dict)
 
     @property
     def doc_label(self) -> str:
@@ -639,12 +643,12 @@ ROLE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "date": ("date", "posted", "value date", "txn date", "transaction date", "period", "day"),
     "description": (
         "description", "details", "narrative", "particulars", "memo", "reference",
-        "payee", "item", "account", "supplier", "customer", "transaction",
+        "payee", "item", "account", "supplier", "customer", "transaction", "narration", "remarks", "transaction particulars",
     ),
-    "debit": ("debit", "withdrawal", "withdrawals", "paid out", "money out", "dr"),
-    "credit": ("credit", "deposit", "deposits", "paid in", "money in", "cr"),
+    "debit": ("debit", "withdrawal", "withdrawals", "paid out", "money out", "dr", "withdrawn", "wddl", "withdrawal amt"),
+    "credit": ("credit", "deposit", "deposits", "paid in", "money in", "cr", "deposited", "deposit amt"),
     "amount": ("amount", "value", "net", "gross", "price", "subtotal", "total"),
-    "balance": ("balance", "running balance", "closing balance", "bal"),
+    "balance": ("balance", "running balance", "closing balance", "bal", "available balance", "ledger balance"),
 }
 
 
@@ -656,7 +660,7 @@ def _header_matches(name: str, keyword: str) -> bool:
     """
     if name == keyword:
         return True
-    return re.search(rf"\b{re.escape(keyword)}", name) is not None
+    return re.search(rf"\b{re.escape(keyword)}\b", name) is not None
 
 
 def classify_columns(columns: list[str]) -> dict[str, int | None]:

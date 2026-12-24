@@ -93,3 +93,47 @@ def test_client_isolation(client, monkeypatch, statement_pdf):
     assert first.post("/api/uploads", headers={"X-SAC-Client":"A"}).status_code == 409
     assert first.post("/workspace", data={"client":"A"}).status_code == 302
     assert first.get(url).status_code == 200
+
+
+def test_decision_copy_preserves_source(client, statement_pdf):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    batch = _upload(client, statement_pdf).json["batch"]
+    url = "/api/batches/" + batch["id"]
+    job = client.post(url + "/run", json={"tool":"pdf-to-excel","options":{"review":True}}).json["job"]
+    _run_until_done(client, job["id"])
+    doc = next(d for d in client.get(url).json["batch"]["documents"] if d["kind"]=="output")
+    path = doc["download_url"].replace("/download","/decisions")
+    assert client.post(path, json={"3":{"movement":"25O", "note":"Test"}}).status_code == 400
+    response = client.post(path, json={"3":{"movement":"200", "note":"=test"}})
+    sheet = load_workbook(BytesIO(response.data)).active
+    assert sheet["D3"].value == 200 and sheet["L3"].value == 250
+    assert sheet["G3"].value == 50 and sheet["J3"].data_type == "s"
+    assert load_workbook(BytesIO(client.get(doc["download_url"]).data))["Clean Data"]["C3"].value == 250
+
+
+def test_partial_failure_visible(client, statement_pdf, monkeypatch):
+    from app.converter import pipeline
+    batch = _upload(client, statement_pdf).json["batch"]
+    original = pipeline.convert_batch
+
+    def partially_failed(files, options):
+        return original(files + [{"filename":"broken.pdf", "data":b"invalid"}], options)
+
+    monkeypatch.setattr(pipeline, "convert_batch", partially_failed)
+    job = client.post("/api/batches/" + batch["id"] + "/run", json={"tool":"pdf-to-excel"}).json["job"]
+    result = _run_until_done(client, job["id"])
+    assert result["outputs"] and "broken.pdf" in result["errors"][0]["message"]
+
+
+@pytest.mark.parametrize("filename", ["bad.pdf", "bad.png", "bad.jpg"])
+def test_upload_rejects_wrong_content(client, filename):
+    assert _upload(client, b"plain text", filename).status_code == 400
+
+
+def test_image_upload_after_verification(client):
+    from PIL import Image
+    import io
+    data = io.BytesIO()
+    Image.new("RGB", (50, 40)).save(data, "PNG")
+    assert _upload(client, data.getvalue(), "photo.png").status_code == 201

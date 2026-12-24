@@ -11,9 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 import re
-from app.converter.extract import parse_money
-
-from app.converter.extract import ExtractResult, parse_date, parse_number
+from app.converter.extract import ExtractResult, parse_date, parse_money
 
 PASSED = "Passed"
 WARNING = "Warning"

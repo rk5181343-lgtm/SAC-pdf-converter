@@ -520,6 +520,25 @@ def _upload_problem(files) -> str | None:
             )
         if suffix not in PDF_EXTENSIONS | IMAGE_EXTENSIONS:
             return f"{item.filename}: upload PDFs or images (PNG, JPG, WebP)."
+        if suffix in PDF_EXTENSIONS:
+            signature = item.stream.read(5)
+            item.stream.seek(0)
+            if signature != b"%PDF-":
+                return f"{item.filename}: expected a PDF header."
+        else:
+            from PIL import Image
+            try:
+                with Image.open(item.stream) as image:
+                    if image.format not in {"JPEG", "PNG", "WEBP", "BMP", "TIFF", "GIF"}:
+                        return f"{item.filename}: unsupported image format."
+                    if image.width * image.height > 60_000_000:
+                        return f"{item.filename}: resize the image to 60 megapixels or less."
+                    image.verify()
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                return f"{item.filename}: the image could not be verified."
+            finally:
+                if not item.stream.closed:
+                    item.stream.seek(0)
     return None
 
 
