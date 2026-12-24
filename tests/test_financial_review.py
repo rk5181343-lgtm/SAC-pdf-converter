@@ -52,3 +52,9 @@ def test_split_columns(reverse):
     assert _running_balance_check(result).status == "Passed"
     records[0 if reverse else -1]["balance"] = "79.99"
     assert _running_balance_check(result).status == "Error"
+
+
+def test_month_first_detection():
+    from app.converter.extract import parse_date
+    assert parse_date("01/31/2026", "mdy").isoformat() == "2026-01-31"
+    assert parse_date("31/01/2026", "mdy").isoformat() == "2026-01-31"

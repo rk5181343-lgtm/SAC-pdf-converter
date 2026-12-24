@@ -24,6 +24,7 @@
     <button class="tab" data-view="library" type="button">Library <span class="pill" id="lib-count">0</span></button>
     <button class="tab" data-view="privacy" type="button">Privacy</button>
   </nav>
+  <button id="theme" class="secondary" type="button">Dark mode</button>
   <div class="status" id="status" aria-live="polite"></div>
 </header>
 
@@ -52,9 +53,7 @@
         <p class="muted" id="drop-hint">PDF files up to 40&nbsp;MB each.</p>
       </div>
 
-      <!-- One thin loading bar, right under the upload area: nothing to read,
-           and the download it produces lands just below the button. The
-           percentage and message stay in the DOM only for screen readers. -->
+      <div id="progress-label" class="muted" aria-live="polite" hidden></div>
       <div class="loadbar" id="progress-panel" hidden role="progressbar" aria-label="Converting" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span id="progress-fill"></span>
         <span class="visually-hidden" id="progress-percent">0%</span>

@@ -142,6 +142,7 @@ def _write_data(ws, columns: list[str], rows: list[dict]) -> None:
     headers = list(columns) + [SOURCE_HEADER]
     for col, name in enumerate(headers, start=1):
         header = ws.cell(row=1, column=col, value=name)
+        header.data_type = "s"
         header.font = HEADER_FONT
         header.fill = HEADER_FILL
         header.alignment = Alignment(horizontal="left", vertical="center")
@@ -173,6 +174,8 @@ def _write_data(ws, columns: list[str], rows: list[dict]) -> None:
                 raw, column == date_column, column in number_columns, date_order
             )
             cell = ws.cell(row=row_index, column=col, value=value)
+            if isinstance(value, str):
+                cell.data_type = "s"
             if number_format:
                 cell.number_format = number_format
                 cell.alignment = Alignment(horizontal="right", vertical="top")

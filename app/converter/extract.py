@@ -244,9 +244,9 @@ def parse_date(value: object, order: str = "dmy") -> date | None:
         if year < 100:
             year += 2000 if year < 70 else 1900
         day, month = (first, second) if order == "dmy" else (second, first)
-        if day > 12 and month <= 12:
+        if first > 12 and second <= 12:
             day, month = first, second
-        elif month > 12 and day <= 12:
+        elif second > 12 and first <= 12:
             day, month = second, first
         try:
             return date(year, month, day)

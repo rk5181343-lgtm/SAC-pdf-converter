@@ -5,13 +5,12 @@ and every check is allowed to say "Not Applicable" instead of inventing a
 verdict. Source values are never modified to make a check agree: a mismatch is
 reported, not reconciled.
 
-The opening and closing balances are not a check: they are highlighted in place
-on the Clean Data sheet, where the accountant can see them against the rows.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+import re
 from app.converter.extract import parse_money
 
 from app.converter.extract import ExtractResult, parse_date, parse_number
@@ -43,6 +42,11 @@ def validate(result: ExtractResult) -> list[Check]:
         _dates_check(result),
         _totals_rows_check(result),
     ]
+    if result.doc_type == "bank_statement":
+        missing = sorted(set(range(1, result.pages_total + 1)) - set(result.record_pages))
+        if missing:
+            checks.append(Check("Transaction coverage", WARNING,
+                                "No extracted rows on pages " + ", ".join(map(str, missing))))
     return checks
 
 
@@ -194,6 +198,15 @@ def _dates_check(result: ExtractResult) -> Check:
     if not values:
         return Check("Dates", NA, "The date column is empty.")
     parsed = sum(1 for value in values if parse_date(value, result.date_order))
+    pairs = [tuple(map(int, match.groups())) for value in values
+             if (match := re.fullmatch(r"(\d{1,2})[./-](\d{1,2})[./-]\d{2,4}", str(value)))]
+    if parsed == len(values) and pairs:
+        dmy = any(a > 12 for a, b in pairs)
+        mdy = any(b > 12 for a, b in pairs)
+        if dmy and mdy:
+            return Check("Dates", WARNING, "Conflicting day-first and month-first dates. Check each date.")
+        if not dmy and not mdy and any(a != b for a, b in pairs):
+            return Check("Dates", WARNING, f"Ambiguous dates. Confirm {result.date_order.upper()} order.")
     if parsed == len(values):
         return Check("Dates", PASSED, f"All {len(values)} date(s) read as dates ({result.date_order.upper()} order).")
     status = WARNING if parsed else ERROR

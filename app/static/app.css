@@ -514,3 +514,20 @@ button { font-family: inherit; }
   .audit-list { max-height:23vh; }
   .audit-detail { max-height:36vh; }
 }
+.toolrail input[type=search] { width:100%; min-width:0; padding:10px; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; }
+.toolrail [hidden] { display:none; }
+.audit details { padding:16px 0; }
+.audit summary { cursor:pointer; font-weight:600; }
+.audit-bar input[type=number] { width:60px; }
+#theme { white-space:nowrap; }
+:root.dark {
+  color-scheme:dark;
+  --ink:#edf4ff; --ink-soft:#ccdaea; --ink-faint:#a9bdd3;
+  --paper:#0c1421; --card:#162337; --surface:#1a2a40; --surface-hover:#253951;
+  --surface-press:#31475f; --line:#344761; --line-strong:#526783;
+  --accent:#386897; --accent-strong:#345c80; --accent-soft:#223d58;
+  --teal:#65d9c4; --teal-soft:#153e40; --warning:#ffd08a; --warning-soft:#45351d;
+  --danger:#ffabaa; --danger-soft:#492838;
+}
+.dark .audit-list button:not(.audit-alert), .dark a { color:var(--ink); }
+.dark input, .dark select, .dark textarea { background:var(--surface); color:var(--ink); }

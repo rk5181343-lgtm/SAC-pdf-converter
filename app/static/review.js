@@ -23,6 +23,35 @@ async function reviewStatement(doc) {
     toolbar.insertBefore(search, close);
     toolbar.insertBefore(el("label", {}, [only, " Exceptions only"]), close);
     dialog.append(el("div", {class: "audit-panes"}, [list, detail]));
+    const ledger = el("input", {type: "file", accept: ".csv", required: true});
+    const days = el("input", {type: "number", min: "0", max: "7", value: "0"});
+    const run = el("button", {class: "secondary", text: "Download reconciliation"});
+    const note = el("p", {"aria-live": "polite"});
+    const form = el("form", {class: "audit-bar"}, [ledger, el("label", {}, ["Days ± ", days]), run]);
+    dialog.append(el("details", {}, [
+      el("summary", {text: "Reconcile against a ledger CSV"}),
+      el("p", {text: "UTF-8 columns Date, Amount, Reference (optional). Use DD/MM/YYYY and signed amounts, positive for deposits. Suggestions require manual approval. The ledger is processed on the server without adding it to the library."}),
+      form, note]));
+    form.onsubmit = async event => {
+      event.preventDefault();
+      run.disabled = true;
+      note.textContent = "Comparing transactions…";
+      try {
+        const body = new FormData();
+        body.append("ledger", ledger.files[0]);
+        body.append("days", days.value);
+        const result = await fetch(doc.download_url.replace("/download", "/reconcile"), {method: "POST", body});
+        if (!result.ok) throw new Error((await result.text()).slice(0, 200));
+        const url = URL.createObjectURL(await result.blob());
+        el("a", {href: url, download: "Reconciliation.xlsx"}).click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        note.textContent = "Check all suggestions in the downloaded workbook.";
+      } catch (error) {
+        note.textContent = error.message;
+      } finally {
+        run.disabled = false;
+      }
+    };
     function select(row, button) {
       list.querySelector("[aria-current]")?.removeAttribute("aria-current");
       button.setAttribute("aria-current", "true");
@@ -78,3 +107,15 @@ fetch("/api/session").then(r => r.json()).then(info => {
   if (info.authenticated) document.querySelector(".tabs").append(
     el("form", {method: "post", action: "/logout"}, [el("button", {class: "tab", text: "Sign out"})]));
 }).catch(() => { $("access-note").textContent = "Unable to verify access settings."; });
+
+function setTheme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
+  $("theme").textContent = dark ? "Light mode" : "Dark mode";
+  $("theme").setAttribute("aria-pressed", String(dark));
+}
+try { setTheme(localStorage.getItem("sac-theme") === "dark"); } catch { setTheme(false); }
+$("theme").onclick = () => {
+  const dark = !document.documentElement.classList.contains("dark");
+  setTheme(dark);
+  try { localStorage.setItem("sac-theme", dark ? "dark" : "light"); } catch {}
+};

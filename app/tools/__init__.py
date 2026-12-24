@@ -23,7 +23,7 @@ TOOLS: tuple[dict, ...] = (
             {"name": "ocr", "label": "Scanned pages", "type": "select", "default": "auto",
              "choices": ("auto", "always", "never"),
              "help": "auto reads scanned pages with OCR only when there is no text layer."},
-            {"name": "review", "label": "Statement audit, exceptions and monthly totals per file", "type": "bool", "default": True},
+            {"name": "review", "label": "Statement audit, exceptions, totals and transaction hints", "type": "bool", "default": True},
             {"name": "layout", "label": "Original Layout sheet", "type": "bool", "default": True},
             {"name": "images", "label": "Keep embedded images", "type": "bool", "default": True},
             {"name": "fills", "label": "Keep cell background colours", "type": "bool", "default": True},

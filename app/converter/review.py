@@ -1,6 +1,7 @@
 """Opt-in statement audit sheets. Source strings remain literal Excel text."""
 from collections import defaultdict
 from openpyxl.utils import get_column_letter
+from .analysis import analysis_sheets
 from .statement import inspect_statement
 from .workbook_style import HEADER_FILL, HEADER_FONT
 
@@ -8,6 +9,7 @@ from .workbook_style import HEADER_FILL, HEADER_FONT
 def review_sheets(wb, result):
     rows = inspect_statement(result)
     if not rows:
+        # A document without balance columns has no statement review.
         return
     audit = wb.create_sheet("Audit Trail")
     exceptions = wb.create_sheet("Exceptions")
@@ -39,10 +41,11 @@ def review_sheets(wb, result):
     monthly.append(["Month", "Transactions", "Parsed debits", "Parsed credits", "Review rows"])
     for period, amounts in sorted(totals.items()):
         monthly.append([period, *amounts])
-    for sheet in (audit, exceptions, monthly):
+    extra = analysis_sheets(wb, result, rows)
+    for sheet in (audit, exceptions, monthly, *extra):
         sheet.freeze_panes = "C2"
         sheet.auto_filter.ref = sheet.dimensions
         for cell in sheet[1]:
             cell.fill = HEADER_FILL
             cell.font = HEADER_FONT
-            sheet.column_dimensions[get_column_letter(cell.column)].width = 62 if cell.column == 8 else 20
+            sheet.column_dimensions[get_column_letter(cell.column)].width = 62 if cell.column == 8 else 26

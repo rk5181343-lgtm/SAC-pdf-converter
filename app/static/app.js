@@ -331,6 +331,15 @@ function renderToolrail() {
     return;
   }
   const available = toolsForFiles();
+  const search = el("input", {type: "search", placeholder: "Find a tool", "aria-label": "Find a tool"});
+  rail.append(search);
+  search.oninput = () => {
+    const query = search.value.trim().toLowerCase();
+    rail.querySelectorAll(".tool").forEach(node => {
+      node.hidden = !node.textContent.toLowerCase().includes(query);
+    });
+    rail.querySelectorAll(".group-label").forEach(node => node.hidden = !!query);
+  };
   rail.classList.add("is-choosing");
   rail.appendChild(el("p", { class: "group-label chooser-hint", text: "Choose a tool for these files" }));
   for (const group of state.groups) {
@@ -1294,6 +1303,9 @@ async function finishJob(job) {
 
 function showProgress(percent, message) {
   $("progress-panel").hidden = false;
+  $("progress-panel").setAttribute("aria-valuenow", Math.max(0, Math.min(percent, 100)));
+  $("progress-label").textContent = Math.round(percent) + "% · " + (message || "Processing");
+  $("progress-label").hidden = false;
   $("progress-fill").style.width = `${Math.max(0, Math.min(percent, 100))}%`;
   $("progress-percent").textContent = `${Math.max(0, Math.min(percent, 100))}%`;
   $("progress-message").textContent = message || "";
@@ -1301,6 +1313,7 @@ function showProgress(percent, message) {
 
 function hideProgress() {
   $("progress-panel").hidden = true;
+  $("progress-label").hidden = true;
   $("progress-fill").style.width = "0%";
 }
 

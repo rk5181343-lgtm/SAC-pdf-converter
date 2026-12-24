@@ -33,3 +33,17 @@ def test_review_csv(client, statement_pdf):
     assert client.get(prefix + "review").json["rows"][1][5] == 1250
     assert client.get(prefix + "csv").headers["Cache-Control"] == "private, no-store"
     assert client.post("/api/library/clear", headers={"Sec-Fetch-Site":"cross-site"}).status_code == 403
+
+
+def test_retention_preview_and_active_jobs(client):
+    from app import library
+    from app.db import get_db
+    old, active, recent = [library.create_batch("upload")["id"] for _ in range(3)]
+    get_db().execute("UPDATE batches SET updated_at='2000-01-01' WHERE id IN (?,?)", (old, active))
+    get_db().execute("UPDATE batches SET status='queued' WHERE id=?", (active,))
+    cli = client.application.test_cli_runner()
+    assert cli.invoke(args=["expire-batches"]).exit_code == 0
+    assert library.get_batch(old)
+    assert cli.invoke(args=["expire-batches", "--apply"]).exit_code == 0
+    assert not library.get_batch(old)
+    assert library.get_batch(active) and library.get_batch(recent)

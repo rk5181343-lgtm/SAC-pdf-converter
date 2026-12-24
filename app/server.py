@@ -34,9 +34,12 @@ def create_app() -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/assets")
     app.config["MAX_CONTENT_LENGTH"] = settings.max_upload_mb * 1024 * 1024
     app.config["JSON_SORT_KEYS"] = False
-    from app import access, exports
+    from app import access, exports, reconciliation
     access.install(app)
     exports.install(app)
+    reconciliation.install(app)
+    from app.retention import expire
+    app.cli.add_command(expire)
 
     # On a serverless host the bundle is read-only and a cold start can happen
     # before Postgres is reachable, so a missing database must not crash the

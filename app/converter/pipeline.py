@@ -7,7 +7,7 @@ from app.converter.column_roles import classify_columns
 from app.converter.extract import extract
 from app.converter.layout import build_layout
 from app.converter.pdf_source import PdfError, PdfSource
-from app.converter.validation import summarise, validate
+from app.converter.validation import Check, WARNING, summarise, validate
 
 DEFAULT_SHEETS = {"review": False, "layout": True, "data": True, "validation": True}
 OCR_MODES = {"auto", "always", "never"}
@@ -55,11 +55,16 @@ def analyse(filename: str, data: bytes, options: dict | None = None) -> dict:
         # no guessed Amount when Debit and Credit exist).
         result.roles = classify_columns(result.columns)
         checks = validate(result)
+        seen = {}
         for number, page in enumerate(source.pages(), 1):
+            text = " ".join(page.text.split())
+            if text and text in seen:
+                checks.append(Check(f"Repeated page {number}", WARNING,
+                                    f"Same extracted text as page {seen[text]}. Check both pages."))
+            seen[text] = number
             if page.ocr_used:
                 uncertain = sum(w.confidence is None or w.confidence < 0.90 for w in page.words)
                 if uncertain:
-                    from .validation import Check, WARNING
                     checks.append(Check(f"OCR page {number}", WARNING,
                                         f"{uncertain} text regions below 90% confidence or unscored. Check the source."))
         # The letterhead names the bank even when the upload does not: keep the

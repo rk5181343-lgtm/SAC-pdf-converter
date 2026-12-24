@@ -130,3 +130,32 @@ which cannot run inside the serverless Python runtime this app is deployed on.
 - **Set `DATABASE_URL` for a durable library.** Without it the app uses SQLite;
   on Vercel that file lives in `/tmp`, so the history is lost whenever the
   instance is recycled.
+
+## Ledger comparison
+
+Choose PDF → Excel, leave statement audit enabled, and open Review balances
+on an individual statement. Expand Reconcile against a ledger CSV. Upload
+a UTF-8 CSV with Date (DD/MM/YYYY), Amount (signed from the bank statement
+perspective) and optional Reference. Convert cash-book signs first. For example
+
+```csv
+Date,Amount,Reference
+03/02/2026,250.00,Receipt 1042
+10/02/2026,-100.00,Payment 1043
+```
+
+The server reads the ledger for this request without filing it in the library.
+Only unique one-to-one date and amount candidates are suggested. References
+are for review. Unresolved bank rows and unpaired ledger entries remain visible.
+Check all suggestions, totals and dates before signing off. The XLSX report
+includes a reviewer decision column. It does not post or modify the ledger.
+
+## Retention
+
+Run `python -m flask --app app.server expire-batches --hours 24` to preview
+eligible batches. To enable expiry, schedule the same command with `--apply`
+on a maintenance host with access to the same database and file storage.
+It permanently deletes inactive open, completed and failed batches older than
+the selected interval, excluding queued and running jobs. Run during a quiet
+period. No deletions are scheduled by default. Backups have independent
+retention policies.
