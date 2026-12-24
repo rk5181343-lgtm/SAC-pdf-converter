@@ -74,6 +74,8 @@ def create_app() -> Flask:
         return None
 
     # ------------------------------------------------------------------ pages
+    app.before_request(library.restrict_resources)
+
     @app.get("/")
     def index():
         return send_from_directory(app.static_folder, "index.html")

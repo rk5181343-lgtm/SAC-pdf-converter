@@ -65,3 +65,31 @@ def test_worker_processes_after_upload(client, statement_pdf, monkeypatch):
         args=["job-worker", "--resume", job["id"], "--once"])
     assert result.exit_code == 0
     assert client.get(url).json["job"]["status"] == "done"
+
+
+def test_client_isolation(client, monkeypatch, statement_pdf):
+    hash_value = generate_password_hash("testing")
+    monkeypatch.setenv("SAC_USERS", json.dumps({
+        "multi": {"role":"admin", "hash":hash_value, "clients":["A","B"]},
+        "other": {"role":"manager", "hash":hash_value, "clients":["B"]}}))
+    monkeypatch.setenv("SAC_SESSION_SECRET", "x"*40)
+    app = create_app()
+    first, second = app.test_client(), app.test_client()
+    for browser, name in ((first, "multi"), (second, "other")):
+        browser.post("/login", data={"username":name, "password":"testing"})
+    batch = _upload(first, statement_pdf).json["batch"]
+    url = "/api/batches/" + batch["id"]
+    job = first.post(url + "/run", json={"tool":"pdf-to-excel"}).json["job"]
+    download = batch["documents"][0]["download_url"]
+    assert first.get(download).status_code == 200
+    assert second.post("/workspace", data={"client":"A"}).status_code == 403
+    for browser in (second, client):
+        assert browser.get("/api/library").json["stats"]["documents"] == 0
+        assert browser.get(download).status_code == 404
+        assert browser.delete(url).status_code == 404
+        assert browser.get("/api/jobs/" + job["id"]).status_code == 404
+    assert first.post("/workspace", data={"client":"B"}).status_code == 302
+    assert first.get(url).status_code == 404
+    assert first.post("/api/uploads", headers={"X-SAC-Client":"A"}).status_code == 409
+    assert first.post("/workspace", data={"client":"A"}).status_code == 302
+    assert first.get(url).status_code == 200

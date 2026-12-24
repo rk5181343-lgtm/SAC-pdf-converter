@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from flask import has_request_context, g, request, abort
 from app import settings
 from app.db import get_db
 
@@ -45,15 +46,46 @@ def _db_storage() -> bool:
 
 
 # --------------------------------------------------------------------- batches
+def current_client():
+    return g.get("client", "") if has_request_context() else ""
+
+
+def client_filter():
+    # Untagged legacy batches belong exclusively to the original workspace.
+    client = current_client()
+    if client:
+        return "id IN (SELECT batch_id FROM batch_clients WHERE client=?)", (client,)
+    return "id NOT IN (SELECT batch_id FROM batch_clients)", ()
+
+
+def restrict_resources():
+    args = request.view_args or {}
+    key = args.get("batch_id")
+    for param, table in (("job_id", "jobs"), ("doc_id", "documents")):
+        if param in args:
+            resource = get_db().query_one(f"SELECT batch_id FROM {table} WHERE id=?", (args[param],))
+            if not resource:
+                abort(404)
+            key = resource["batch_id"]
+    if key is not None:
+        clause, params = client_filter()
+        if not get_db().query_one("SELECT id FROM batches WHERE id=? AND " + clause, (key, *params)):
+            abort(404)
+
+
 def create_batch(tool: str, title: str = "", note: str = "") -> dict:
     batch_id = uuid.uuid4().hex
     stamp = now_iso()
     label = (title or "").strip() or f"{tool} · {stamp[:16].replace('T', ' ')}"
-    get_db().execute(
-        "INSERT INTO batches (id, title, tool, note, status, created_at, updated_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (batch_id, label[:180], tool, note or "", "open", stamp, stamp),
-    )
+    db = get_db()
+    with db.connect() as conn:
+        conn.execute(db._sql(
+            "INSERT INTO batches (id, title, tool, note, status, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)"),
+            (batch_id, label[:180], tool, note or "", "open", stamp, stamp))
+        if current_client():
+            conn.execute(db._sql("INSERT INTO batch_clients (batch_id, client) VALUES (?, ?)"),
+                         (batch_id, current_client()))
     return get_batch(batch_id) or {}
 
 
@@ -70,14 +102,19 @@ def get_batch(batch_id: str) -> dict | None:
 
 def list_batches(limit: int = 50, offset: int = 0) -> list[dict]:
     db = get_db()
+    clause, params = client_filter()
     rows = db.query(
         "SELECT id, title, tool, note, status, created_at, updated_at FROM batches"
-        " ORDER BY created_at DESC LIMIT ? OFFSET ?",
-        (max(1, min(limit, 200)), max(0, offset)),
+        f" WHERE {clause} ORDER BY created_at DESC LIMIT ? OFFSET ?",
+        (*params, max(1, min(limit, 200)), max(0, offset)),
     )
     tally: dict[str, dict[str, int]] = {}
+    if not rows:
+        return []
+    placeholders = ",".join("?" for _ in rows)
     for item in db.query(
-        "SELECT batch_id, kind, COUNT(*) AS total FROM documents GROUP BY batch_id, kind"
+        f"SELECT batch_id, kind, COUNT(*) AS total FROM documents WHERE batch_id IN ({placeholders})"
+        " GROUP BY batch_id, kind", tuple(row["id"] for row in rows)
     ):
         tally.setdefault(item["batch_id"], {})[item["kind"]] = int(item["total"] or 0)
     for row in rows:
@@ -199,14 +236,19 @@ def delete_batch(batch_id: str) -> bool:
         delete_document(doc["id"])
     get_db().execute("DELETE FROM jobs WHERE batch_id = ?", (batch_id,))
     get_db().execute("DELETE FROM batches WHERE id = ?", (batch_id,))
+    get_db().execute("DELETE FROM batch_clients WHERE batch_id = ?", (batch_id,))
     return True
 
 
 def workspace_stats() -> dict:
     db = get_db()
-    batches = db.query_one("SELECT COUNT(*) AS total FROM batches") or {"total": 0}
-    docs = db.query_one("SELECT COUNT(*) AS total, COALESCE(SUM(size), 0) AS bytes FROM documents") or {}
-    outputs = db.query_one("SELECT COUNT(*) AS total FROM documents WHERE kind = 'output'") or {"total": 0}
+    clause, params = client_filter()
+    batches = db.query_one(f"SELECT COUNT(*) AS total FROM batches WHERE {clause}", params)
+    owned = f"batch_id IN (SELECT id FROM batches WHERE {clause})"
+    docs = db.query_one(
+        f"SELECT COUNT(*) AS total, COALESCE(SUM(size), 0) AS bytes FROM documents WHERE {owned}", params)
+    outputs = db.query_one(
+        f"SELECT COUNT(*) AS total FROM documents WHERE kind='output' AND {owned}", params)
     return {
         "batches": int(batches.get("total") or 0),
         "documents": int(docs.get("total") or 0),

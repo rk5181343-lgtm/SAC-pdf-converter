@@ -2,7 +2,7 @@
 import json
 import os
 from datetime import timedelta
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 
 from flask import abort, g, redirect, request, session
 from werkzeug.security import check_password_hash
@@ -16,6 +16,11 @@ def install(app):
         if not isinstance(users, dict) or not users or len(secret) < 32:
             raise RuntimeError("Configure SAC_USERS and a strong SAC_SESSION_SECRET")
         for user in users.values():
+            clients = user.get("clients", [""])
+            if not isinstance(clients, list) or not clients or any(
+                not isinstance(c, str) or len(c) > 120 for c in clients
+            ):
+                raise RuntimeError("Configure clients as an array of workspace names")
             if user["role"] not in {"staff", "manager", "admin"} or not user["hash"]:
                 raise RuntimeError("Invalid SAC_USERS record")
         app.config.update(SECRET_KEY=secret, SESSION_COOKIE_SECURE=True,
@@ -51,6 +56,14 @@ def install(app):
             if request.path.startswith("/api/"):
                 return {"error": "Sign in again to continue."}, 401
             return redirect("/login")
+        clients = user.get("clients", [""])
+        g.client = session.get("client", clients[0])
+        if g.client not in clients:
+            session.clear()
+            abort(403)
+        expected = request.headers.get("X-SAC-Client")
+        if expected is not None and unquote(expected) != g.client:
+            return {"error": "Client changed in another tab. Refresh before continuing."}, 409
         if request.path == "/api/library/clear" and user["role"] != "admin":
             abort(403)
         if request.method == "DELETE" and user["role"] == "staff":
@@ -79,7 +92,17 @@ def install(app):
 
     @app.get("/api/session")
     def identity():
-        return {"authenticated": bool(users), "role": users.get(g.get("actor"), {}).get("role")}
+        user = users.get(g.get("actor"), {})
+        return {"authenticated": bool(users), "role": user.get("role"),
+                "client": g.get("client", ""), "clients": user.get("clients", [""])}
+
+    @app.post("/workspace")
+    def switch_client():
+        client = request.form.get("client")
+        if not users or client not in users[g.actor].get("clients", [""]):
+            abort(403)
+        session["client"] = client
+        return redirect("/")
 
     @app.post("/logout")
     def logout():

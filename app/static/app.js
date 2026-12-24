@@ -34,6 +34,13 @@ const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ helpers */
 async function api(path, options = {}) {
+  if (options.method && options.method !== "GET") {
+    const client = await workspaceReady;
+    if (client === undefined) throw new Error("Refresh the page to confirm workspace access.");
+    const headers = new Headers(options.headers);
+    headers.set("X-SAC-Client", encodeURIComponent(client));
+    options = {...options, headers};
+  }
   let response;
   try {
     response = await fetch(path, options);

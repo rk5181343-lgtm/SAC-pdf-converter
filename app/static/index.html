@@ -160,7 +160,7 @@
         <h2>Privacy and access</h2>
         <ul>
           <li id="access-note">Checking workspace access…</li>
-          <li><strong>One shared library.</strong> Every batch is filed under the workspace itself, so anyone using the app sees the same history and can download any file in it.</li>
+          <li><strong>Client libraries.</strong> Users assigned to the same library can read its files. Unassigned accounts share the original library.</li>
           <li><strong>Files stay server-side.</strong> Uploads and outputs are stored in the workspace so a user who loses a laptop can download them again. Files are served only through the app's own routes; there are no public file URLs.</li>
           <li><strong>Protect the URL.</strong> Without sign-in, anyone with the URL can access files. On Vercel, turn on Deployment Protection or put the app behind your network.</li>
           <li><strong>The library lives in the database.</strong> Without <code>DATABASE_URL</code> the app uses an ephemeral SQLite file: the history is cleared whenever the instance is recycled.</li>

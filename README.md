@@ -6,7 +6,7 @@ statements, invoices, ledgers and trial balances, plus the everyday PDF toolbox
 library that keeps every processed file available for re-download.
 
 Access is shared by default. Configure HTTPS and sign-in before handling client
-documents. All users of one instance can read its entire library.
+documents. Users sharing a client library can read all its files.
 
 ## Financial review
 
@@ -122,9 +122,15 @@ which cannot run inside the serverless Python runtime this app is deployed on.
   hours of inactivity. Staff can read and convert, managers can also delete,
   and admins can clear the library subject to the configured admin token.
   Without SAC_USERS the shared deployment remains open.
-- **One shared library.** Every batch is filed under the workspace itself, so
-  anyone who reaches the app sees the same history and can download any file in
-  it. Protect the URL (Vercel Deployment Protection, or your own network).
+- **Client assignments** use an optional clients array in each SAC_USERS
+  record, for example `{"role":"staff","hash":"<hash>","clients":["Alpha","Beta"]}`.
+  The first library is selected at sign-in. Switch with the client picker.
+  Names are exact and case-sensitive. Existing and unassigned batches remain
+  in the original library, identified by the empty string. Accounts without a
+  clients array have access only to that original library. Assign admins the
+  libraries they need explicitly. CLI maintenance covers all clients.
+  Avoid rolling back to older application versions without access controls
+  after creating client-specific batches.
 - **Files stay server-side.** Uploads and outputs live in the workspace and are
   served only through the app's own routes; there are no public file URLs.
 - **Set `DATABASE_URL` for a durable library.** Without it the app uses SQLite;

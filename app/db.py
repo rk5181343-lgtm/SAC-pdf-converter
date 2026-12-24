@@ -45,6 +45,8 @@ SCHEMA: tuple[str, ...] = (
         created_at TEXT NOT NULL
     )
     """,
+    "CREATE TABLE IF NOT EXISTS batch_clients (batch_id TEXT PRIMARY KEY, client TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS batch_clients_idx ON batch_clients (client, batch_id)",
     "CREATE INDEX IF NOT EXISTS documents_batch_idx ON documents (batch_id)",
     """
     CREATE TABLE IF NOT EXISTS jobs (
@@ -142,7 +144,7 @@ class Database:
     def drop_schema(self) -> None:
         with self.connect() as conn:
             cur = conn.cursor()
-            for table in ("jobs", "documents", "batches"):
+            for table in ("jobs", "documents", "batch_clients", "batches"):
                 cur.execute(f"DROP TABLE IF EXISTS {table}")
 
 

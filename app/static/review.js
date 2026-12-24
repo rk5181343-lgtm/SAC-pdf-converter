@@ -100,12 +100,27 @@ async function reviewStatement(doc) {
   }
 }
 
-fetch("/api/session").then(r => r.json()).then(info => {
+const workspaceReady = fetch("/api/session").then(r => r.json()).then(info => {
+  if (info.error) throw new Error(info.error);
+  if (info.authenticated) {
+    const select = el("select", {name: "client", "aria-label": "Client library"});
+    for (const name of info.clients) {
+      const option = el("option", {value: name, text: name || "Original shared library"});
+      option.selected = name === info.client;
+      select.append(option);
+    }
+    select.disabled = info.clients.length < 2;
+    const chooser = el("form", {class: "audit-bar", method: "post", action: "/workspace"},
+      [el("label", {}, ["Client library  ", select])]);
+    if (!select.disabled) chooser.append(el("button", {class: "secondary", text: "Switch"}));
+    document.querySelector("main").prepend(chooser);
+  }
   $("access-note").textContent = info.authenticated ?
-    "Signed in as " + info.role + ". All accounts share this library." :
+    "Signed in as " + info.role + ". Access is shared within the selected library." :
     "Sign-in is disabled. Keep this workspace private.";
   if (info.authenticated) document.querySelector(".tabs").append(
     el("form", {method: "post", action: "/logout"}, [el("button", {class: "tab", text: "Sign out"})]));
+  return info.client;
 }).catch(() => { $("access-note").textContent = "Unable to verify access settings."; });
 
 function setTheme(dark) {
