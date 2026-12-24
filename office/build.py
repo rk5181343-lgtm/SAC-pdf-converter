@@ -18,6 +18,7 @@ bundle = f"""
 <script type="module">
 const src = Uint8Array.from(atob("{worker}"), ch => ch.charCodeAt(0));
 pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], {{type:"text/javascript"}}));
+{(root/'structure.js').read_text()}
 {(root/'converter.js').read_text()}
 </script>
 """

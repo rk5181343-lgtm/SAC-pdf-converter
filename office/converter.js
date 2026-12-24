@@ -10,11 +10,25 @@ function resetResult() {
 }
 function choose(f) {
   if (!f || working) return;
+  if(!/\.(pdf|xlsx|csv)$/i.test(f.name)) {
+    file=null;
+    resetResult();
+    $("fileName").textContent="";
+    $("options").hidden=$("change").hidden=true;
+    $("choose").hidden=$("hint").hidden=false;
+    $("hint2").textContent="";
+    $("status").textContent="Choose a PDF, XLSX or CSV file.";
+    return;
+  }
   file = f;
+  $("options").hidden=/\.csv$/i.test(f.name);
+  $("split").parentElement.lastChild.textContent=/\.xlsx$/i.test(f.name)?" Keep separate sheets":" One sheet per page";
+  $("hint2").textContent=/\.xlsx$/i.test(f.name)?"Visible sheets only. Exports values, not formulas, styles or charts.":"";
+
   resetResult();
   $("fileName").textContent = f.name;
   $("choose").hidden = $("hint").hidden = true;
-  $("change").hidden = $("options").hidden = false;
+  $("change").hidden = false;
   $("split").checked = false;
   document.querySelector("input[name=sheets]").checked = true;
 }
@@ -30,7 +44,7 @@ window.ondrop = e => {
   e.preventDefault();
   $("drop").classList.remove("over");
   if (e.dataTransfer.files.length === 1) choose(e.dataTransfer.files[0]);
-  else $("status").textContent = "Choose one PDF at a time.";
+  else $("status").textContent = "Choose one file at a time.";
 };
 
 function lines(items, viewport) {
@@ -55,7 +69,9 @@ function lines(items, viewport) {
     const cells = [];
     for (const w of row.sort((a,b)=>a.x-b.x)) {
       const p = cells.at(-1);
-      if (p && w.x-p.end < Math.max(3,w.size*.6)) {
+      const boundary=p && ((splitDate(p.text)?.[1]==="" && !/^\d{1,2}:/.test(w.text)) ||
+        (dateLabel.test(p.text) && narrative.test(w.text)));
+      if (p && !boundary && w.x-p.end < Math.max(3,w.size*.6)) {
         p.text += (w.x-p.end > w.size*.1 ? " " : "") + w.text;
         p.end = Math.max(p.end,w.end);
       } else cells.push(w);
@@ -63,16 +79,32 @@ function lines(items, viewport) {
     return cells;
   });
 }
-const heading = /\b(date|description|particulars|narration|ref|balance|debit|credit|amount|details|withdrawals?|deposits?|item|qty|quantity|total|price|invoice|name|product|rate|tax|value|number|units?|cost|sales|remarks|account|paid|due|code|sr|no|serial)\b/i;
+const heading = /\b(date|transaction|description|particulars|narration|ref|balance|debit|credit|amount|details|withdrawals?|deposits?|item|qty|quantity|total|price|invoice|name|product|rate|tax|value|number|units?|cost|sales|remarks|account|paid|due|code|sr|no|serial)\b/i;
 function pageTable(rows, prior) {
-  const header = rows.find(r=>r.length>=2 && r.filter(c=>heading.test(c.text)).length>=2 &&
-                             !r.some(c=>/^[-+]?\d+[.,/]\d/.test(c.text)));
-  const anchor = header || prior || rows.reduce((a,b)=>b.length>a.length?b:a,[]);
-  const start = header ? rows.indexOf(header)+1 : 0;
+  const header = rows.map(row=>row.flatMap(splitHeading)).find(r=>r.length>=2 && r.filter(c=>heading.test(c.text)||dateLabel.test(c.text)).length>=2 &&
+                             !r.some(c=>splitDate(c.text)||/^[-+]?\d+[.,/]\d/.test(c.text)));
+  const dated=rows.filter(row=>splitDate(row[0]?.text));
+  const candidates=dated.length>=2?dated:rows;
+  const anchor = header || prior || candidates.reduce((a,b)=>b.length>a.length?b:a,[]);
+  const start = header ? rows.findIndex(row=>row[0].y===header[0].y)+1 : 0;
   const body = [];
+  let repairs=0;
   for (const line of rows.slice(start)) {
     if (line.length===1 && /^page\s+\d+(?:\s+of\s+\d+)?$/i.test(line[0].text)) continue;
-    if (header && line===header) continue;
+    if (line.length===anchor.length && line.every((c,i)=>c.text===anchor[i].text) && (header||prior)) continue;
+    // Split before mapping so blank debit or credit cells remain blank.
+    if(header || prior) {
+      for(let i=0;i<anchor.length-1 && i<line.length;i++) {
+        if(!dateLabel.test(anchor[i].text)) continue;
+        const pair=splitDate(line[i].text);
+        if(!pair?.[1] || !(narrative.test(anchor[i+1].text) ||
+           (dateLabel.test(anchor[i+1].text) && splitDate(pair[1])))) continue;
+        if(line.length>=anchor.length && !splitDate(pair[1])) continue;
+        line.splice(i,1,{...line[i],text:pair[0]},
+          {...line[i],text:pair[1],x:anchor[i+1].x});
+        repairs++;
+      }
+    }
     const cells = Array(anchor.length).fill("");
     let last = -1;
     for (let j=0;j<line.length;j++) {
@@ -87,7 +119,7 @@ function pageTable(rows, prior) {
     }
     body.push(cells);
   }
-  return {anchor, headings:(header||prior)?.map(c=>c.text), body};
+  return {anchor, repairs, headings:(header||prior)?.map(c=>c.text), body};
 }
 function dateParts(s) {
   return /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(s);
@@ -95,7 +127,7 @@ function dateParts(s) {
 function dateOrder(page) {
   const orders=new Set();
   page.headings?.forEach((label,i)=>{
-    if(!/\bdate\b/i.test(label)) return;
+    if(!dateLabel.test(label)) return;
     for(const row of page.body) {
       const parts=dateParts(row[i]);
       if(!parts) continue;
@@ -106,8 +138,9 @@ function dateOrder(page) {
   return orders.size===1 ? [...orders][0] : null;
 }
 function value(raw, label, order) {
-  if (!raw) return null;
-  if (/\bdate\b/i.test(label) && order) {
+  if (raw==="" || raw==null) return null;
+  if(typeof raw!=="string") return raw;
+  if (dateLabel.test(label) && order) {
     const parts=dateParts(raw);
     if(!parts) return raw;
     const day=Number(parts[order==="DMY"?1:2]);
@@ -140,7 +173,7 @@ function writePage(sheet, page, repeat) {
     const row=sheet.addRow(cells.map((s,i)=>value(s,page.headings?.[i]||"",order)));
     row.eachCell(c=>{
       if(c.value instanceof Date) c.numFmt=order==="DMY"?"dd/mm/yyyy":"mm/dd/yyyy";
-      else if(typeof c.value==="number") c.numFmt=Number.isInteger(c.value) && !cells[c.col-1].includes(".") ? "#,##0" : "#,##0.00;[Red]-#,##0.00";
+      else if(typeof c.value==="number") c.numFmt=Number.isInteger(c.value) && !String(cells[c.col-1]).includes(".") ? "#,##0" : "#,##0.00;[Red]-#,##0.00";
       else if(String(c.value).length>50) c.alignment={wrapText:true};
     });
   }
@@ -165,28 +198,42 @@ $("convert").onclick=async()=>{
   document.querySelectorAll("button,input").forEach(e=>e.disabled=true);
   let job;
   try {
-    $("status").textContent="Reading PDF…";
-    job=pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,
-      disableFontFace:true, useSystemFonts:true, isOffscreenCanvasSupported:false});
-    job.onPassword=(callback,reason)=>{
-      const pw=prompt(reason===2?"Incorrect password. Try again":"Enter PDF password");
-      if(pw===null) job.destroy(); else callback(pw);
-    };
-    const pdf=await job.promise;
+    $("status").textContent="Checking columns and data types…";
     const book=new ExcelJS.Workbook();
-    let prev, sheet, signature;
-    for(let n=1;n<=pdf.numPages;n++){
-      $("status").textContent="Reading page "+n+" of "+pdf.numPages+"…";
-      const page=await pdf.getPage(n);
-      const rows=lines((await page.getTextContent()).items,page.getViewport({scale:1}));
-      if(!rows.length) throw new Error("Page "+n+" has no readable text. Use an office OCR tool before converting. No partial file was created.");
-      const data=pageTable(rows,prev);
+    let prev, sheet, signature, warnings=0, repairs=0;
+    const kinds=new Set();
+    function add(raw,n) {
+      const data=analyze(raw);
+      warnings+=data.warnings;
+      repairs+=data.repairs;
+      kinds.add(data.kind);
       const sig=JSON.stringify(data.headings);
-      if(!sheet||split) sheet=book.addWorksheet(split?"Page "+n:"Data");
+      if(!sheet||split) sheet=book.addWorksheet(split?("Sheet "+n):"Data");
+      if(!split && signature && sig!==signature) warnings++;
       writePage(sheet,data,!split && signature===sig);
       signature=sig;
-      prev=data.headings ? data.anchor : undefined;
-      page.cleanup();
+    }
+    if(!/\.pdf$/i.test(file.name)) {
+      (await readGrids(file)).forEach((grid,i)=>add(grid,i+1));
+    } else {
+
+      job=pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,
+        disableFontFace:true, useSystemFonts:true, isOffscreenCanvasSupported:false});
+      job.onPassword=(callback,reason)=>{
+        const pw=prompt(reason===2?"Incorrect password. Try again":"Enter PDF password");
+        if(pw===null) job.destroy(); else callback(pw);
+      };
+      const pdf=await job.promise;
+      for(let n=1;n<=pdf.numPages;n++){
+        $("status").textContent="Reading page "+n+" of "+pdf.numPages+"…";
+        const page=await pdf.getPage(n);
+        const rows=lines((await page.getTextContent()).items,page.getViewport({scale:1}));
+        if(!rows.length) throw new Error("Page "+n+" has no readable text. Use an office OCR tool before converting. No partial file was created.");
+        const data=pageTable(rows,prev);
+        add(data,n);
+        prev=data.headings ? data.anchor : undefined;
+        page.cleanup();
+      }
     }
     for (const ws of book.worksheets) ws.columns.forEach(col=>{
       let width=12;
@@ -197,12 +244,14 @@ $("convert").onclick=async()=>{
     showPreview(book.worksheets[0]);
     download=URL.createObjectURL(new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
     $("save").href=download;
-    $("save").download=file.name.replace(/\.pdf$/i,"")+".xlsx";
+    $("save").download=file.name.replace(/\.[^.]+$/,"")+(/\.xlsx$/i.test(file.name)?"-clean.xlsx":".xlsx");
     $("convert").hidden=true;
     $("save").hidden=false;
-    $("status").textContent=book.worksheets.length+" sheet"+(book.worksheets.length===1?"":"s")+" · Check the preview against your PDF.";
+    $("status").textContent=[...kinds].join(", ")+" · "+book.worksheets.length+" sheet"+(book.worksheets.length===1?"":"s")+
+      (repairs?" · "+repairs+" joined date fields separated":"")+
+      (warnings?"\nCheck column alignment and dates before using this workbook.":"\nCheck the preview against your source.");
   } catch(e) {
-    $("status").textContent=e.message.startsWith("Page ") ? e.message : "Could not read this PDF. Check the password or try a different file.";
+    $("status").textContent=/^(Page |Input )/.test(e.message) ? e.message : "Could not read this file. Check its format or password.";
     console.error(e.name);
   } finally {
     working=false;

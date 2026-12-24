@@ -20,23 +20,23 @@ button:hover,a:hover{background:#00543d}button:disabled{opacity:.6}small{display
 #offline{background:none;color:#096c52;padding:4px;text-decoration:underline;font-size:14px}
 </style></head>
 <body><header><strong>SAC</strong><span>Processed on this device</span></header>
-<main><h1>PDF to Excel</h1><p>Turn your PDF into an editable Excel spreadsheet.</p>
+<main><h1>PDF to Excel</h1><p>Extract tables from PDF or clean up Excel and CSV files.</p>
 <section>
 <div id="drop">
-<input hidden type="file" id="file" accept=".pdf,application/pdf">
-<button id="choose">Select PDF</button><small id="hint">or drop a PDF here</small>
-<div id="fileName"></div><button id="change" hidden>Choose another PDF</button>
+<input hidden type="file" id="file" accept=".pdf,.xlsx,.csv">
+<button id="choose">Select file</button><small id="hint">or drop a PDF, XLSX or CSV here</small>
+<div id="fileName"></div><button id="change" hidden>Choose another file</button>
 </div>
 <div id="options" hidden>
 <label><input name="sheets" type="radio" checked> One sheet</label>
 <label><input name="sheets" type="radio" id="split"> One sheet per page</label>
 </div>
-<button id="convert" hidden>Convert to Excel</button>
+<small id="hint2"></small><button id="convert" hidden>Convert to Excel</button>
 <p id="status" role="status"></p>
 <div id="preview" hidden></div>
 <a id="save" hidden>Download Excel</a>
 </section>
-<small>For PDFs with selectable text. Scans need OCR.<br>Your file stays in this browser. No upload or shared history.</small>
+<small>PDFs need selectable text. Scans need OCR.<br>Your file stays in this browser. No upload or shared history.</small>
 <p><a href="/office-offline" id="offline" download="SAC-Offline.html">Get the offline version</a></p>
 </main>
 <!--BUNDLE-->

@@ -1,6 +1,11 @@
 # SAC · PDF to Excel
 
-Choose one selectable-text PDF. One worksheet is the default. Choose **One
+Choose a selectable-text PDF, XLSX workbook or UTF-8 comma-separated CSV.
+SAC uses headings and row patterns to identify dates, narratives and amounts.
+It separates joined dates and transaction descriptions and checks for wrapped
+narratives. Dates with unclear day/month order can remain text.
+XLSX import reads values from visible sheets. It does not preserve formulas,
+formatting, charts or macros. Keep the original file. One worksheet is the default. Choose **One
 sheet per page** to separate pages. Preview the first rows and download XLSX.
 Check against the source, especially wrapped descriptions, merged cells,
 different layouts on the same page and ambiguous numbers. Scanned or blank
