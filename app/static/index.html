@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Firm PDF Workspace</title>
+<title>SAC Financial Workspace</title>
 <meta name="description" content="PDF to Excel conversion for statements, invoices, ledgers and trial balances, plus the everyday PDF toolbox.">
 <link rel="icon" href="/assets/logo-mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/app.css">
@@ -15,8 +15,8 @@
   <div class="brand">
     <img src="/assets/logo.svg" alt="" width="34" height="34">
     <div class="brand-text">
-      <strong>Firm PDF Workspace</strong>
-      <span>Documents in. Spreadsheets out.</span>
+      <strong>SAC Financial Workspace</strong>
+      <span>Statements, reconciliation and PDF tools</span>
     </div>
   </div>
   <nav class="tabs" aria-label="Views">
@@ -160,10 +160,10 @@
         <p class="eyebrow">Before you share the URL</p>
         <h2>Privacy and access</h2>
         <ul>
-          <li><strong>No sign-in.</strong> The workspace opens straight into the tools. There is no administrator, no team screen and no per-person account.</li>
+          <li id="access-note">Checking workspace access…</li>
           <li><strong>One shared library.</strong> Every batch is filed under the workspace itself, so anyone using the app sees the same history and can download any file in it.</li>
           <li><strong>Files stay server-side.</strong> Uploads and outputs are stored in the workspace so a user who loses a laptop can download them again. Files are served only through the app's own routes; there are no public file URLs.</li>
-          <li><strong>Protect the URL.</strong> Anyone who reaches it can upload, convert and read every file. On Vercel, turn on Deployment Protection or put the app behind your network.</li>
+          <li><strong>Protect the URL.</strong> Without sign-in, anyone with the URL can access files. On Vercel, turn on Deployment Protection or put the app behind your network.</li>
           <li><strong>The library lives in the database.</strong> Without <code>DATABASE_URL</code> the app uses an ephemeral SQLite file: the history is cleared whenever the instance is recycled.</li>
         </ul>
         <p class="muted">Conversion never sends document contents anywhere. The optional Exa lookup sends only what you type into its box.</p>
@@ -173,6 +173,7 @@
 </main>
 
 <script src="/assets/app.js"></script>
+<script src="/assets/review.js"></script>
 <script src="/assets/password-unlock.js"></script>
 </body>
 </html>

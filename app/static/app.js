@@ -1323,6 +1323,10 @@ function renderResults(batch, job) {
     if (meta.pages !== undefined) stats.appendChild(el("span", { class: "tag", text: `${meta.pages} pages` }));
     if (meta.doc_label) stats.appendChild(el("span", { class: "tag", text: meta.doc_label }));
     if (meta.words !== undefined) stats.appendChild(el("span", { class: "tag", text: `${meta.words} words` }));
+    if (["workbook", "combined"].includes(meta.kind)) {
+      stats.append(el("a", {href: doc.download_url.replace("/download", "/export/csv"), text: "Download CSV"}));
+      if (meta.review) stats.append(el("button", {type: "button", class: "secondary", text: "Review balances", onclick: () => reviewStatement(doc)}));
+    }
     if (meta.checks) {
       const checks = meta.checks;
       if (checks.Error) stats.appendChild(el("span", { class: "tag bad", text: `${checks.Error} error` }));

@@ -1,8 +1,8 @@
 """Batches and documents — the shared Library.
 
 A *batch* is one run of one tool. It owns its inputs (the files a user dropped
-in) and its outputs (everything the run produced). Because the workspace has no
-sign-in, every batch belongs to the workspace itself and any visitor can list
+in) and its outputs (everything the run produced). Regardless of optional
+sign-in, every batch belongs to the workspace itself and any admitted user can list
 and download from it.
 
 File bytes live either on disk (``STORAGE_MODE=fs``) or in the database

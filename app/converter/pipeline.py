@@ -55,6 +55,13 @@ def analyse(filename: str, data: bytes, options: dict | None = None) -> dict:
         # no guessed Amount when Debit and Credit exist).
         result.roles = classify_columns(result.columns)
         checks = validate(result)
+        for number, page in enumerate(source.pages(), 1):
+            if page.ocr_used:
+                uncertain = sum(w.confidence is None or w.confidence < 0.90 for w in page.words)
+                if uncertain:
+                    from .validation import Check, WARNING
+                    checks.append(Check(f"OCR page {number}", WARNING,
+                                        f"{uncertain} text regions below 90% confidence or unscored. Check the source."))
         # The letterhead names the bank even when the upload does not: keep the
         # first lines of page one for the combined workbook's sheet names.
         header_lines = [line for line in source.pages()[0].lines if line.strip()][:6]
@@ -109,7 +116,9 @@ def convert_batch(files: list[dict], options: dict | None = None) -> dict:
 
     for file in files:
         try:
-            analyses.append(analyse(file["filename"], file["data"], options))
+            analysis = analyse(file["filename"], file["data"], options)
+            analysis["source_id"] = file.get("source_id")
+            analyses.append(analysis)
         except Exception as exc:
             errors.append({"filename": file.get("filename", "document"), "message": str(exc)})
 
@@ -125,7 +134,9 @@ def convert_batch(files: list[dict], options: dict | None = None) -> dict:
                 "filename": workbook_builder.output_name(analysis["filename"]),
                 "data": blob,
                 "mimetype": workbook_builder.XLSX_MIME,
-                "meta": {**describe(analysis), "kind": "workbook"},
+                "meta": {**describe(analysis), "kind": "brs" if options["brs"] else "workbook",
+                         "source_id": analysis.get("source_id"),
+                         "review": options["sheets"]["review"] and not options["brs"]},
             }
         )
 

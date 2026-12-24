@@ -497,3 +497,20 @@ button { font-family: inherit; }
   .status { min-width: 0; text-align: left; width: 100%; }
   main { padding: 16px 14px 48px; }
 }
+
+.audit { width:min(1100px,96vw); max-height:92vh; border:0; border-radius:16px; color:var(--ink); background:var(--card); padding:22px; }
+.audit::backdrop { background:#0f1f3388; }
+.audit-bar { display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+.audit-bar h2 { margin-right:auto; overflow-wrap:anywhere; }
+.audit-bar input[type=search] { width:230px; padding:9px; border-radius:8px; border:1px solid var(--line-strong); }
+.audit-panes { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.audit-list,.audit-detail { max-height:63vh; overflow:auto; overflow-wrap:anywhere; }
+.audit-list button { display:block; width:100%; padding:15px; border:0; background:var(--surface); border-bottom:1px solid var(--line); text-align:left; cursor:pointer; }
+.audit-list button[aria-current] { background:var(--accent-soft); box-shadow:inset 4px 0 var(--teal); }
+.audit .audit-alert { color:var(--danger); }
+.audit-detail img { width:100%; }
+@media(max-width:700px) {
+  .audit-panes { grid-template-columns:1fr; }
+  .audit-list { max-height:23vh; }
+  .audit-detail { max-height:36vh; }
+}

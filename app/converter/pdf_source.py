@@ -38,6 +38,7 @@ class Word:
     bottom: float
     size: float = 0.0
     bold: bool = False
+    confidence: float | None = None
 
     @property
     def height(self) -> float:
@@ -116,6 +117,7 @@ def ocr_image(image: Image.Image, dpi: int) -> list[Word]:
         words.append(
             Word(
                 text=str(text).strip(),
+                confidence=float(score) if score is not None else None,
                 x0=min(xs) * scale,
                 x1=max(xs) * scale,
                 top=min(ys) * scale,

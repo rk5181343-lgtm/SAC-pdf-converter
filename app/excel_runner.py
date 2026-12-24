@@ -261,7 +261,7 @@ def _process(tool_id: str, document_ids: list[str], options: dict) -> list[dict]
                 data = _subset_pdf(data, spec)
             except Exception as exc:
                 raise ValueError(f"{document['filename']}: could not select pages ({exc})") from exc
-        files.append({"filename": document["filename"], "data": data, "mimetype": document["mimetype"]})
+        files.append({"source_id": doc_id if not spec else None, "filename": document["filename"], "data": data, "mimetype": document["mimetype"]})
 
     if tool_id == "pdf-to-excel":
         from app.converter.pipeline import convert_batch
@@ -361,6 +361,9 @@ def _fail(job_id: str, message: str) -> None:
 
 # ---------------------------------------------------------------- persistence
 def _save(job_id: str, payload: dict, *, status: str, message: str, progress: int, error: str = "") -> None:
+    if status in TERMINAL:
+        for key in ("password", "owner_password", "unlock_password"):
+            payload.get("options", {}).pop(key, None)
     get_db().execute(
         "UPDATE jobs SET status = ?, progress = ?, message = ?, error = ?, payload = ?, updated_at = ?"
         " WHERE id = ?",

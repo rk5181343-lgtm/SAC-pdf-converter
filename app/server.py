@@ -1,6 +1,6 @@
 """Flask app: every HTTP route the workspace needs.
 
-The workspace has no sign-in: one shared library, one tool list, one job queue.
+The workspace has optional sign-in and one shared library and job queue.
 Routes come in five groups — pages, tools, uploads/jobs, library and documents —
 and all of them answer JSON except downloads and thumbnails.
 
@@ -34,6 +34,9 @@ def create_app() -> Flask:
     app = Flask(__name__, static_folder="static", static_url_path="/assets")
     app.config["MAX_CONTENT_LENGTH"] = settings.max_upload_mb * 1024 * 1024
     app.config["JSON_SORT_KEYS"] = False
+    from app import access, exports
+    access.install(app)
+    exports.install(app)
 
     # On a serverless host the bundle is read-only and a cold start can happen
     # before Postgres is reachable, so a missing database must not crash the
@@ -321,7 +324,7 @@ def create_app() -> Flask:
         document, data = library.read_document(doc_id)
         if not document or data is None:
             return _error("That file is no longer in the library.", 404)
-        inline = request.args.get("inline") == "1"
+        inline = False  # Uploaded content must download as an attachment.
         return send_file(
             io.BytesIO(data),
             mimetype=document["mimetype"],

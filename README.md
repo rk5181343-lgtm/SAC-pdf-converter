@@ -5,9 +5,17 @@ statements, invoices, ledgers and trial balances, plus the everyday PDF toolbox
 (merge, split, rotate, compress, OCR, images) — all in one app with a shared
 library that keeps every processed file available for re-download.
 
-There are no accounts, passwords or sign-ins: the app opens straight into the
-tools and everyone who can reach the URL works in the same library. Read
-**Privacy and access** below before you put it on a public address.
+Access is shared by default. Configure HTTPS and sign-in before handling client
+documents. All users of one instance can read its entire library.
+
+## Financial review
+
+PDF to Excel offers an audit trail, a monthly summary and exceptions in individual
+workbooks with balance and movement columns. Review balances opens source values
+and, where available, a page thumbnail. Selected pages are numbered within the
+selection. CSV exports contain Clean Data and protect formula-like text.
+Check every exception against the PDF. A consistent balance does not establish
+that every page or transaction was captured.
 
 ## Tools
 
@@ -104,8 +112,16 @@ which cannot run inside the serverless Python runtime this app is deployed on.
 
 ## Privacy and access
 
-- **No sign-in.** The workspace opens straight into the tools; there is no
-  administrator and no per-person account.
+- **Optional sign-in** requires HTTPS. Set SAC_SESSION_SECRET to a random
+  secret of at least 32 characters and SAC_USERS to a JSON object such as
+  `{"alex":{"role":"admin","hash":"<Werkzeug password hash>"}}`.
+  Generate each hash privately with
+  `python -c "import getpass,werkzeug.security as w; print(w.generate_password_hash(getpass.getpass()))"`.
+  Store both variables in deployment secrets. Rotate the session secret when
+  revoking credentials. Use a rate-limiting gateway. Sessions expire after two
+  hours of inactivity. Staff can read and convert, managers can also delete,
+  and admins can clear the library subject to the configured admin token.
+  Without SAC_USERS the shared deployment remains open.
 - **One shared library.** Every batch is filed under the workspace itself, so
   anyone who reaches the app sees the same history and can download any file in
   it. Protect the URL (Vercel Deployment Protection, or your own network).
