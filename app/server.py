@@ -567,7 +567,9 @@ def _pdf_pages(data: bytes) -> int | None:
         return None
 
 
-app = create_app()
+from app.office import create_office_app
+
+app = create_office_app()
 
 
 if __name__ == "__main__":
