@@ -9,8 +9,14 @@ formatting, charts or macros. Keep the original file. One worksheet is the defau
 sheet per page** to separate pages. Preview the first rows and download XLSX.
 Check against the source, especially wrapped descriptions, merged cells,
 different layouts on the same page and ambiguous numbers. Scanned or blank
-pages stop the conversion. This edition does not provide OCR or financial
-validation.
+pages stop the conversion. This edition does not provide OCR.
+
+For recognized monetary columns, amounts are formatted to two decimal places.
+Amber cells flag unparsed values and possible running balance differences.
+The check assumes chronological rows and either separate debit and credit
+columns or one signed amount. It does not reconcile separate direction flags,
+reverse order or missing opening balances. Review against the original even
+when there are no highlights.
 
 ## Privacy
 

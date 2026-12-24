@@ -71,7 +71,7 @@ function lines(items, viewport) {
       const p = cells.at(-1);
       const boundary=p && ((splitDate(p.text)?.[1]==="" && !/^\d{1,2}:/.test(w.text)) ||
         (dateLabel.test(p.text) && narrative.test(w.text)));
-      if (p && !boundary && w.x-p.end < Math.max(3,w.size*.6)) {
+      if (p && !boundary && !(readMoney(p.text)!==null && readMoney(w.text)!==null) && w.x-p.end < Math.max(3,w.size*.6)) {
         p.text += (w.x-p.end > w.size*.1 ? " " : "") + w.text;
         p.end = Math.max(p.end,w.end);
       } else cells.push(w);
@@ -79,7 +79,7 @@ function lines(items, viewport) {
     return cells;
   });
 }
-const heading = /\b(date|transaction|description|particulars|narration|ref|balance|debit|credit|amount|details|withdrawals?|deposits?|item|qty|quantity|total|price|invoice|name|product|rate|tax|value|number|units?|cost|sales|remarks|account|paid|due|code|sr|no|serial)\b/i;
+const heading = /\b(date|transaction|description|particulars|narration|ref|balance|debit|credit|amount|amt|bal|dr|cr|details|withdrawals?|deposits?|item|qty|quantity|total|price|invoice|name|product|rate|tax|value|number|units?|cost|sales|remarks|account|paid|due|code|sr|no|serial)\b/i;
 function pageTable(rows, prior) {
   const header = rows.map(row=>row.flatMap(splitHeading)).find(r=>r.length>=2 && r.filter(c=>heading.test(c.text)||dateLabel.test(c.text)).length>=2 &&
                              !r.some(c=>splitDate(c.text)||/^[-+]?\d+[.,/]\d/.test(c.text)));
@@ -111,8 +111,9 @@ function pageTable(rows, prior) {
       const cell = line[j];
       let col = 0;
       while (col+1<anchor.length && anchor[col+1].x<=cell.x+3) col++;
-      // Full rows preserve position, sparse rows use the header's column starts.
+      const monetary=(header || prior) ? amountColumn(cell,anchor) : -1;
       if (line.length===anchor.length) col=j;
+      else if (monetary>last) col=monetary;
       else if (col<=last && last+1<anchor.length) col=last+1;
       cells[col] = (cells[col]+" "+cell.text).trim();
       last = col;
@@ -149,10 +150,8 @@ function value(raw, label, order) {
     if (date.getUTCDate()===day && date.getUTCMonth()+1===month && +parts[3]>=1900) return date;
     return raw;
   }
-  if (!/\b(amount|balance|debit|credit|withdrawals?|deposits?|total|price|qty|quantity|tax|cost|rate|sales|units?|paid|due)\b/i.test(label)) return raw;
-  const match = raw.match(/^([-+]?)[₹$€£]?\s*((?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?)\s*(Dr|Cr)?$/i);
-  if (!match || match[2].replace(/\D/g,"").length>15 || (match[1] && match[3])) return raw;
-  return Number(match[2].replaceAll(",",""))*(match[1]==="-"||/^dr$/i.test(match[3])?-1:1);
+  if(!moneyRole(label) && !/\b(qty|quantity)\b/i.test(label)) return raw;
+  return readMoney(raw) ?? raw;
 }
 function writePage(sheet, page, repeat) {
   if (page.headings && !repeat) {
@@ -169,14 +168,16 @@ function writePage(sheet, page, repeat) {
     }
   }
   const order=dateOrder(page);
+  const first=sheet.rowCount+1;
   for (const cells of page.body) {
     const row=sheet.addRow(cells.map((s,i)=>value(s,page.headings?.[i]||"",order)));
     row.eachCell(c=>{
       if(c.value instanceof Date) c.numFmt=order==="DMY"?"dd/mm/yyyy":"mm/dd/yyyy";
-      else if(typeof c.value==="number") c.numFmt=Number.isInteger(c.value) && !String(cells[c.col-1]).includes(".") ? "#,##0" : "#,##0.00;[Red]-#,##0.00";
+      else if(typeof c.value==="number") c.numFmt=!moneyRole(page.headings?.[c.col-1]) && Number.isInteger(c.value) ? "#,##0" : "#,##0.00;[Red]-#,##0.00";
       else if(String(c.value).length>50) c.alignment={wrapText:true};
     });
   }
+  return checkAmounts(sheet,first,page.headings,repeat);
 }
 function showPreview(sheet) {
   const table=document.createElement("table");
@@ -184,7 +185,12 @@ function showPreview(sheet) {
     const tr=table.insertRow();
     for(let j=1;j<=sheet.columnCount;j++) {
       const c=sheet.getCell(i,j);
-      tr.insertCell().textContent=c.value instanceof Date ? c.value.toISOString().slice(0,10) : c.text;
+      const td=tr.insertCell();
+      if(c.fill?.fgColor?.argb==="FFFFE3A6") td.style.background="#ffe3a6";
+      if(typeof c.value==="number") td.style.textAlign="right";
+      td.textContent=c.value instanceof Date ? c.value.toISOString().slice(0,10) :
+        typeof c.value==="number" && c.numFmt?.includes(".00") ?
+          c.value.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}) : c.text;
     }
   }
   $("preview").replaceChildren(table);
@@ -202,6 +208,7 @@ $("convert").onclick=async()=>{
     const book=new ExcelJS.Workbook();
     let prev, sheet, signature, warnings=0, repairs=0;
     const kinds=new Set();
+    const problems=[];
     function add(raw,n) {
       const data=analyze(raw);
       warnings+=data.warnings;
@@ -210,7 +217,7 @@ $("convert").onclick=async()=>{
       const sig=JSON.stringify(data.headings);
       if(!sheet||split) sheet=book.addWorksheet(split?("Sheet "+n):"Data");
       if(!split && signature && sig!==signature) warnings++;
-      writePage(sheet,data,!split && signature===sig);
+      for(const issue of writePage(sheet,data,!split && signature===sig)) problems.push(issue);
       signature=sig;
     }
     if(!/\.pdf$/i.test(file.name)) {
@@ -249,6 +256,7 @@ $("convert").onclick=async()=>{
     $("save").hidden=false;
     $("status").textContent=[...kinds].join(", ")+" · "+book.worksheets.length+" sheet"+(book.worksheets.length===1?"":"s")+
       (repairs?" · "+repairs+" joined date fields separated":"")+
+      (problems.length?"\nUnreadable amount or balance mismatch. Check highlighted Excel cells in "+problems.slice(0,4).join(", ")+".":"")+
       (warnings?"\nCheck column alignment and dates before using this workbook.":"\nCheck the preview against your source.");
   } catch(e) {
     $("status").textContent=/^(Page |Input )/.test(e.message) ? e.message : "Could not read this file. Check its format or password.";

@@ -90,3 +90,70 @@ def test_merged_transaction_cells(tmp_path):
             assert list(book.active.values)[1][1:]==("UPI Transfer Reference 00067",100.25,None,899.75)
             assert list(book.active.values)[2][1:]==("Salary",None,300.25,1200)
         browser.close()
+
+
+def test_right_aligned_amounts(tmp_path):
+    import io
+    from reportlab.pdfgen.canvas import Canvas
+    playwright = pytest.importorskip("playwright.sync_api")
+    chromium = shutil.which("chromium")
+    if not chromium:
+        pytest.skip("Chromium not installed")
+    buf = io.BytesIO()
+    pdf = Canvas(buf)
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(25,760,"Date")
+    pdf.drawString(110,760,"Description")
+    for x, title in zip((340,445,555), ("Debit","Credit","Balance")):
+        pdf.drawRightString(x,760,title)
+    for i, (desc, debit, credit, bal) in enumerate([
+        ("Opening balance","","","10,000.00"),
+        ("Salary","","1,23,456.78","1,33,456.78"),
+        ("Rent","15,000.00","","1,18,456.78"),
+        ("Transfer","","9.00","1,18,465.78"),
+        ("Fees","20.00","","1,18,445.78"),
+    ]):
+        y=730-i*24
+        pdf.drawString(25,y,f"{24+i}/02/2026")
+        pdf.drawString(110,y,desc)
+        for x, val in zip((340,445,555),(debit,credit,bal)):
+            if val:
+                pdf.drawRightString(x,y,val)
+    pdf.save()
+    with playwright.sync_playwright() as driver:
+        browser = driver.chromium.launch(executable_path=chromium)
+        page = browser.new_page()
+        page.context.set_offline(True)
+        page.set_content((Path(__file__).resolve().parents[1]/"app/static/SAC-Offline.html").read_text())
+        page.locator("#file").set_input_files({"name":"amounts.pdf",
+            "mimeType":"application/pdf","buffer":buf.getvalue()})
+        page.locator("#convert").click()
+        with page.expect_download() as download:
+            page.locator("#save").click()
+        target = tmp_path / "amounts.xlsx"
+        download.value.save_as(target)
+        book = load_workbook(target)
+        assert [row[2:] for row in list(book.active.values)[1:]] == [
+            (None,None,10000), (None,123456.78,133456.78),
+            (15000,None,118456.78), (None,9,118465.78), (20,None,118445.78)]
+        assert book.active["D5"].number_format.startswith("#,##0.00")
+        assert book.active["D5"].fill.patternType is None
+        csv = (b"Date,Description,Amount,Balance\n"
+               b"25/02/2026,Opening balance,,1000.00\n"
+               b'26/02/2026,Rent,"(250.00)",750.00\n'
+               b"27/02/2026,Fees,20.00 Dr,731.00\n"
+               b"28/02/2026,Refund,1O0.00,831.00\n")
+        page.locator("#file").set_input_files({"name":"review.csv",
+            "mimeType":"text/csv","buffer":csv})
+        page.locator("#convert").click()
+        with page.expect_download() as download:
+            page.locator("#save").click()
+        result=tmp_path/"review.xlsx"
+        download.value.save_as(result)
+        sheet=load_workbook(result).active
+        assert sheet["C3"].value == -250 and sheet["C3"].fill.patternType is None
+        assert sheet["C4"].value == -20 and sheet["D4"].value == 731
+        assert sheet["D4"].fill.patternType == "solid"
+        assert sheet["C5"].value == "1O0.00" and sheet["C5"].fill.patternType == "solid"
+        assert "row 4" in page.locator("#status").inner_text()
+        browser.close()
