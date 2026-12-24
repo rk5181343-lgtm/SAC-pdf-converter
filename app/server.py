@@ -40,6 +40,8 @@ def create_app() -> Flask:
     reconciliation.install(app)
     from app.retention import expire
     app.cli.add_command(expire)
+    from app.worker import worker
+    app.cli.add_command(worker)
 
     # On a serverless host the bundle is read-only and a cold start can happen
     # before Postgres is reachable, so a missing database must not crash the
@@ -235,6 +237,8 @@ def create_app() -> Flask:
 
     @app.post("/api/jobs/<job_id>/advance")
     def advance_job(job_id: str):
+        if settings.mode_label != "poll":
+            return _error("This job is managed by the server.", 409)
         job = excel_runner.advance(job_id)
         if not job:
             return _error("That job does not exist.", 404)

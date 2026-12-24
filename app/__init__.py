@@ -67,6 +67,7 @@ class Settings:
         # Jobs: a worker thread is fine on a long-lived process; behind a
         # serverless function the browser drives the job forward instead.
         self.background_threads = env_flag("BACKGROUND_THREADS", default=not self.serverless)
+        self.worker_mode = env_flag("SAC_JOB_WORKER")
 
         # Limits. A serverless host rejects a large request body before the app
         # runs, which the browser reports as a dropped connection rather than an
@@ -93,6 +94,8 @@ class Settings:
 
     @property
     def mode_label(self) -> str:
+        if self.worker_mode:
+            return "worker"
         return "poll" if not self.background_threads else "thread"
 
 

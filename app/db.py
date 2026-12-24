@@ -61,6 +61,7 @@ SCHEMA: tuple[str, ...] = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS jobs_batch_idx ON jobs (batch_id)",
+    "CREATE INDEX IF NOT EXISTS jobs_queue_idx ON jobs (status, created_at)",
 )
 
 

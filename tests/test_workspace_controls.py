@@ -47,3 +47,21 @@ def test_retention_preview_and_active_jobs(client):
     assert cli.invoke(args=["expire-batches", "--apply"]).exit_code == 0
     assert not library.get_batch(old)
     assert library.get_batch(active) and library.get_batch(recent)
+
+
+def test_worker_processes_after_upload(client, statement_pdf, monkeypatch):
+    from app import settings
+    from app.worker import claim
+    monkeypatch.setattr(settings, "worker_mode", True)
+    batch = _upload(client, statement_pdf).json["batch"]
+    run = client.post("/api/batches/" + batch["id"] + "/run", json={"tool":"pdf-to-excel"})
+    job = run.json["job"]
+    assert job["mode"] == "worker"
+    url = "/api/jobs/" + job["id"]
+    assert client.post(url + "/advance").status_code == 409
+    assert claim() == job["id"]
+    assert claim() is None
+    result = client.application.test_cli_runner().invoke(
+        args=["job-worker", "--resume", job["id"], "--once"])
+    assert result.exit_code == 0
+    assert client.get(url).json["job"]["status"] == "done"

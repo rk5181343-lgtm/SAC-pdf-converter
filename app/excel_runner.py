@@ -55,7 +55,7 @@ def submit(batch_id: str, tool_id: str, document_ids: list[str], options: dict |
     )
     library.touch_batch(batch_id, "queued")
 
-    if settings.background_threads:
+    if settings.mode_label == "thread":
         worker = threading.Thread(target=_run, args=(job_id,), name=f"job-{job_id[:8]}", daemon=True)
         worker.start()
     return public_job(job_id)

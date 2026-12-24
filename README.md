@@ -159,3 +159,19 @@ It permanently deletes inactive open, completed and failed batches older than
 the selected interval, excluding queued and running jobs. Run during a quiet
 period. No deletions are scheduled by default. Backups have independent
 retention policies.
+
+## Dedicated job worker
+
+For durable background work, configure a shared persistent database and use
+STORAGE_MODE=db or a shared file volume. Set SAC_JOB_WORKER=1 on every web
+and worker instance, with the same settings and access to the same documents.
+Start a supervised `python -m flask --app app.server job-worker` process on
+a long-lived host. It takes priority over BACKGROUND_THREADS. Test the worker
+before enabling this mode on the web service. Without a worker jobs stay queued.
+
+Workers claim jobs with a conditional database update. Closing the browser
+does not stop conversion. After a crash, stop the old worker before running
+`python -m flask --app app.server job-worker --resume JOB_ID`. Check outputs
+for duplicates if interrupted while writing a file. Recovery resumes from
+the last saved step. Passwords can be present in pending job payloads until
+a terminal state, so restrict and encrypt database access.
