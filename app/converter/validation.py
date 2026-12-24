@@ -11,6 +11,8 @@ on the Clean Data sheet, where the accountant can see them against the rows.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
+from app.converter.extract import parse_money
 
 from app.converter.extract import ExtractResult, parse_date, parse_number
 
@@ -132,6 +134,8 @@ def _amounts_check(result: ExtractResult) -> Check:
 
 
 def _totals_check(result: ExtractResult) -> Check:
+    if result.doc_type == "bank_statement":
+        return Check("Debit equals credit", NA, "Bank inflows and outflows need not match.")
     debit_index = result.roles.get("debit")
     credit_index = result.roles.get("credit")
     if debit_index is None or credit_index is None:
@@ -147,39 +151,17 @@ def _totals_check(result: ExtractResult) -> Check:
 
 
 def _running_balance_check(result: ExtractResult) -> Check:
-    balance_index = result.roles.get("balance")
-    amount_index = result.roles.get("amount")
-    if balance_index is None or amount_index is None:
-        return Check("Running balance chain", NA, "Needs both a balance and an amount column.")
-
-    balance_column = result.columns[balance_index]
-    amount_column = result.columns[amount_index]
-    pairs = []
-    for record, is_total in zip(result.records, result.total_flags):
-        if is_total:
-            continue
-        balance = parse_number(record.get(balance_column))
-        amount = parse_number(record.get(amount_column))
-        if balance is not None and amount is not None:
-            pairs.append((balance, amount))
-
-    if len(pairs) < 2:
-        return Check("Running balance chain", NA, "Not enough consecutive rows to test the chain.")
-
-    breaks = 0
-    for previous, current in zip(pairs, pairs[1:]):
-        expected = previous[0] + current[1]
-        if abs(expected - current[0]) > 0.02:
-            breaks += 1
-    if breaks == 0:
-        return Check("Running balance chain", PASSED, f"All {len(pairs) - 1} step(s) agree.")
-    ratio = breaks / max(len(pairs) - 1, 1)
-    status = ERROR if ratio > 0.3 else WARNING
-    return Check(
-        "Running balance chain",
-        status,
-        f"{breaks} of {len(pairs) - 1} step(s) do not add up. Reversed signs or reordered pages are the usual cause.",
-    )
+    from app.converter.statement import inspect_statement
+    name = "Running balance chain"
+    rows = inspect_statement(result)
+    if rows is None:
+        return Check(name, NA, "Needs balance and transaction columns.")
+    issues = [f"Row {r.index + 2}, page {r.page}: {r.issue}" for r in rows if r.issue]
+    tested = sum(r.expected is not None for r in rows)
+    detail = f"{tested} step(s) checked, {len(issues)} issue(s). " + " | ".join(issues[:5])
+    if any(r.difference for r in rows):
+        return Check(name, ERROR, detail)
+    return Check(name, WARNING if issues or not tested else PASSED, detail)
 
 
 def _duplicates_check(result: ExtractResult) -> Check:
@@ -235,16 +217,16 @@ def _totals_rows_check(result: ExtractResult) -> Check:
 
 
 # --------------------------------------------------------------------- helpers
-def _column_total(result: ExtractResult, role: str) -> float:
+def _column_total(result: ExtractResult, role: str) -> Decimal:
     index = result.roles.get(role)
     if index is None:
-        return 0.0
+        return Decimal(0)
     column = result.columns[index]
-    total = 0.0
+    total = Decimal(0)
     for record, is_total in zip(result.records, result.total_flags):
         if is_total:
             continue
-        value = parse_number(record.get(column))
+        value = parse_money(record.get(column))
         if value is not None:
             total += abs(value)
     return round(total, 2)

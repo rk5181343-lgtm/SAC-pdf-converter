@@ -15,6 +15,7 @@ import statistics
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 
 from app.converter.pdf_source import PageData, PdfSource
 
@@ -116,20 +117,35 @@ def looks_numeric(value: str) -> bool:
 
 
 def parse_number(value: object) -> float | None:
+    number = parse_money(value)
+    return float(number) if number is not None else None
+
+
+def parse_money(value: object) -> Decimal | None:
     """Read a printed amount, including ``1 234,56``, ``(1,234.50)`` and ``12.5-``."""
     if value is None:
         return None
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        return Decimal(str(value)) if Decimal(str(value)).is_finite() else None
     text = clean_text(value)
     if not text:
         return None
     if text.lower() in {"n/a", "na", "-", "--", "—"}:
         return None
 
+    text = text.replace("−", "-")
+    direction = re.search(r"(?i)(dr|cr)\.?$", text)
     negative = False
+    if direction:
+        text = text[:direction.start()].strip()
+        negative = direction[1].lower() == "dr"
+        if (negative and text.startswith("+")) or (
+            not negative and text.startswith(("-", "("))
+        ):
+            return None
+    text = re.sub(r"(?i)^(?:INR|USD|EUR|GBP|Rs\.?)\s*", "", text)
     if text.startswith("(") and text.endswith(")"):
         negative = True
         text = text[1:-1]
@@ -142,12 +158,22 @@ def parse_number(value: object) -> float | None:
     if text.startswith("+"):
         text = text[1:]
 
-    for char in CURRENCY_CHARS:
-        text = text.replace(char, "")
-    text = text.replace(" ", "").replace("\u2212", "-")
-    text = re.sub(r"[A-Za-z%]", "", text)
-    if not re.fullmatch(r"[\d.,]+", text or ""):
+    text = text.strip()
+    if text[:1] in CURRENCY_CHARS:
+        text = text[1:].strip()
+    # Never discard letters inside a number, including OCR substitutions.
+    if not re.fullmatch(r"\d+(?:[ .,]\d+)*", text):
         return None
+    if " " in text:
+        if not re.fullmatch(r"\d{1,3}(?: \d{3})+(?:[.,]\d+)?", text):
+            return None
+        text = text.replace(" ", "")
+    if "," in text and "." in text or text.count(",") > 1 or text.count(".") > 1:
+        if not re.fullmatch(
+            r"(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d+)?"
+            r"|\d{1,3}(?:\.\d{3})+(?:,\d+)?", text
+        ):
+            return None
 
     has_comma, has_dot = "," in text, "." in text
     if has_comma and has_dot:
@@ -169,7 +195,7 @@ def parse_number(value: object) -> float | None:
             text = text.replace(".", "")
 
     try:
-        number = float(text)
+        number = Decimal(text)
     except ValueError:
         return None
     return -number if negative else number

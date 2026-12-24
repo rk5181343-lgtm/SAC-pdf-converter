@@ -459,6 +459,7 @@ def _excel_options(options: dict) -> dict:
         "rotate_by_doc": options.get("rotate_by_doc") or {},
         "unlock_password": str(options.get("unlock_password") or "")[:200],
         "sheets": {
+            "review": bool(options.get("review", False)),
             "layout": bool(options.get("layout", True)),
             "data": True,
             "validation": True,

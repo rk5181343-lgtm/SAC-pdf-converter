@@ -9,7 +9,7 @@ from app.converter.layout import build_layout
 from app.converter.pdf_source import PdfError, PdfSource
 from app.converter.validation import summarise, validate
 
-DEFAULT_SHEETS = {"layout": True, "data": True, "validation": True}
+DEFAULT_SHEETS = {"review": False, "layout": True, "data": True, "validation": True}
 OCR_MODES = {"auto", "always", "never"}
 
 

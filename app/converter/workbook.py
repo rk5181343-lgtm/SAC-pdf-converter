@@ -62,6 +62,10 @@ def build(result: ExtractResult, layouts: list[SheetLayout], checks: list[Check]
     if sheets.get("validation", True):
         _validation_sheet(wb.create_sheet("Validation"), checks)
 
+    if sheets.get("review"):
+        from .review import review_sheets
+        review_sheets(wb, result)
+
     if not wb.sheetnames:
         _data_sheet(wb.create_sheet("Clean Data"), result)
 
